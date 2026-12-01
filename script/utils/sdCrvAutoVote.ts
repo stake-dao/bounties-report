@@ -1,9 +1,10 @@
 import request, { gql } from "graphql-request";
 import pLimit from "p-limit";
-import type { PublicClient } from "viem";
+import { hashTypedData, type PublicClient } from "viem";
+import { isDeepStrictEqual } from "node:util";
 import { SDCRV_SPACE, SNAPSHOT_ENDPOINT, getClient } from "./constants";
 import { getBlockNumberByTimestamp } from "./chainUtils";
-import { getVoters, getSnapshotStrategyScores } from "./snapshot";
+import { getSdCrvBallots, getSnapshotStrategyScores } from "./snapshot";
 import { getSdCrvAutoVoteRegistrations, type SdCrvAutoRegistration } from "./sdCrvAutoVoteArchive";
 import { reconcileSdCrvAutoVote } from "./sdCrvAutoVoteReconciliation";
 import type { Proposal } from "./types";
@@ -14,7 +15,41 @@ interface BotBallot {
   choice: Record<string, number>;
 }
 
-async function getScoringStrategies(proposalId: string, ballotId: string) {
+const settingsTypes = {
+  Space: [
+    { name: "from", type: "address" }, { name: "space", type: "string" },
+    { name: "timestamp", type: "uint64" }, { name: "settings", type: "string" },
+  ],
+} as const;
+
+async function checkSettingsMessage(
+  row: { id: string; ipfs: string }, proposalStrategies: Proposal["strategies"],
+) {
+  if (!row.id || !/^[a-zA-Z0-9]+$/.test(row.ipfs ?? "")) throw new Error("Missing Snapshot settings message");
+  const response = await fetch(`https://ipfs.snapshot.box/ipfs/${row.ipfs}`, { signal: AbortSignal.timeout(15000) });
+  if (!response.ok) throw new Error(`Cannot read historical Snapshot settings ${row.id}: HTTP ${response.status}`);
+  const { data } = await response.json();
+  const message = data?.message;
+  // The Hub id is the EIP-712 digest. Bind the actual settings string from IPFS
+  // to that id before trusting it to classify an update as cosmetic.
+  if (message?.space !== SDCRV_SPACE || typeof message.settings !== "string" ||
+      hashTypedData({ domain: data.domain, primaryType: "Space", types: settingsTypes, message }) !== row.id) {
+    throw new Error(`Unverified sdCRV settings message ${row.id}`);
+  }
+  const settings = JSON.parse(message.settings);
+  if (settings?.network !== "1" || !Array.isArray(settings.strategies)) {
+    throw new Error(`Cannot determine sdCRV scoring settings at ${row.id}`);
+  }
+  // Mirror the fields requested by the bot; strategy order and nested params matter.
+  const scoring = settings.strategies.map(({ name, network, params }: Proposal["strategies"][number]) =>
+    ({ name, network: network ?? settings.network, params }));
+  const baseline = proposalStrategies.map(({ name, network, params }) => ({ name, network: network ?? "1", params }));
+  if (!isDeepStrictEqual(scoring, baseline)) {
+    throw new Error(`Snapshot scoring strategies changed before the sdCRV ballot (${row.id})`);
+  }
+}
+
+export async function getScoringStrategies(proposalId: string, ballotId: string) {
   // The bot used the space settings at collection time, while the report stores
   // the strategies on the proposal. Establish that these were the same version.
   const records = await request(SNAPSHOT_ENDPOINT, gql`
@@ -32,12 +67,22 @@ async function getScoringStrategies(proposalId: string, ballotId: string) {
   if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start >= end) {
     throw new Error("Cannot verify the sdCRV proposal and ballot in Snapshot history");
   }
-  const result = await request(SNAPSHOT_ENDPOINT, gql`
-    query ScoringSettings($space: String!, $start: Int!, $end: Int!) {
-      messages(first: 1, where: { space: $space, type: "settings", mci_gt: $start, mci_lt: $end }) { mci }
-    }`, { space: SDCRV_SPACE, start, end });
-  if (!Array.isArray(result.messages) || result.messages.length) {
-    throw new Error("Cannot establish stable Snapshot settings for this sdCRV ballot");
+  let cursor = start;
+  while (true) {
+    const result = await request(SNAPSHOT_ENDPOINT, gql`
+      query ScoringSettings($space: String!, $start: Int!, $end: Int!) {
+        messages(first: 100, orderBy: "mci", orderDirection: asc,
+          where: { space: $space, type: "settings", mci_gt: $start, mci_lt: $end }) { id ipfs mci }
+      }`, { space: SDCRV_SPACE, start: cursor, end });
+    if (!Array.isArray(result.messages)) throw new Error("Missing sdCRV settings history");
+    for (const row of result.messages) {
+      if (!Number.isSafeInteger(row.mci) || row.mci <= cursor || row.mci >= end) {
+        throw new Error("Invalid sdCRV settings history");
+      }
+      await checkSettingsMessage(row, strategies);
+      cursor = row.mci;
+    }
+    if (result.messages.length < 100) break;
   }
   return strategies;
 }
@@ -110,11 +155,15 @@ export async function reconstructSdCrvAutoVote(
   ]);
   const [accounts, zeroPowerBallots] = await Promise.all([
     getSdCrvAutoVoteRegistrations(client, creationBlock, voteBlock),
-    getVoters(proposal.id, "zero"),
+    getSdCrvBallots(proposal.id, "zero"),
   ]);
 
   const directVoters = new Set(snapshotVoters);
-  for (const { voter } of zeroPowerBallots) directVoters.add(voter.toLowerCase());
+  for (const { voter } of zeroPowerBallots) {
+    const address = voter.toLowerCase();
+    if (directVoters.has(address)) throw new Error("Conflicting accepted sdCRV ballots for " + address);
+    directVoters.add(address);
+  }
 
   // Match the original producer's 17-character prefixes and Unicode ellipsis.
   const gauges = new Map<string, number>();
@@ -135,10 +184,5 @@ export async function reconstructSdCrvAutoVote(
     return { voter, vp, direct: directVoters.has(voter), ...weights };
   })));
   const candidates = rows.filter(row => row !== undefined);
-  const contributions = reconcileSdCrvAutoVote(ballot.choice, candidates);
-  const eligible = new Set(accounts.filter(account => account.delegatedAtCreation).map(account => account.voter.toLowerCase()));
-  if (contributions.some(row => !eligible.has(row.voter))) {
-    throw new Error("The sdCRV ballot would pay an address outside the delegation at proposal creation");
-  }
-  return contributions;
+  return reconcileSdCrvAutoVote(ballot.choice, candidates);
 }

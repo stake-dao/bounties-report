@@ -29,26 +29,22 @@ export async function getSdCrvAutoVoteRegistrations(
   const voters = slots.map(([user]) => user.toLowerCase() as Address);
   if (voters.includes(zeroAddress) || new Set(voters).size !== voters.length) throw new Error("Invalid sdCRV AutoVoter index");
   const spaceId = stringToHex(SDCRV_SPACE, { size: 32 });
-  const [delegates, preferences] = await Promise.all([
-    client.multicall({
-      blockNumber: creationBlock, allowFailure: false,
-      contracts: voters.map(voter => ({
-        address: DELEGATE_REGISTRY, abi: delegationAbi, functionName: "delegation", args: [voter, spaceId],
-      } as const)),
-    }),
-    client.multicall({
-      blockNumber: voteBlock, allowFailure: false, batchSize: 8192,
-      contracts: voters.map(voter => ({
-        address: AUTO_VOTER_CONTRACT, abi, functionName: "get", args: [voter, SDCRV_SPACE],
-      } as const)),
-    }),
-  ]);
-  if (delegates.length !== voters.length || preferences.length !== voters.length) {
-    throw new Error("Incomplete sdCRV AutoVoter registry response");
-  }
-  return voters.map((voter, i) => ({
-    voter,
-    delegatedAtCreation: delegates[i].toLowerCase() === AUTO_VOTER_DELEGATION_ADDRESS.toLowerCase(),
-    registration: preferences[i],
-  }));
+  const delegates = await client.multicall({
+    blockNumber: creationBlock, allowFailure: false,
+    contracts: voters.map(voter => ({
+      address: DELEGATE_REGISTRY, abi: delegationAbi, functionName: "delegation", args: [voter, spaceId],
+    } as const)),
+  });
+  if (delegates.length !== voters.length) throw new Error("Incomplete sdCRV delegation response");
+  // Anyone can register preferences. The bot only visited wallets delegated at proposal creation.
+  const eligible = voters.filter((_, i) => delegates[i].toLowerCase() === AUTO_VOTER_DELEGATION_ADDRESS.toLowerCase());
+  if (!eligible.length) return [];
+  const preferences = await client.multicall({
+    blockNumber: voteBlock, allowFailure: false, batchSize: 8192,
+    contracts: eligible.map(voter => ({
+      address: AUTO_VOTER_CONTRACT, abi, functionName: "get", args: [voter, SDCRV_SPACE],
+    } as const)),
+  });
+  if (preferences.length !== eligible.length) throw new Error("Incomplete sdCRV preferences response");
+  return eligible.map((voter, i) => ({ voter, registration: preferences[i] }));
 }

@@ -110,7 +110,7 @@ export const createMultiMerkle = async (
 
     // Here, we should have delegation voter + all other voters
     // Object with vp property
-    let voters = await getVoters(id);
+    let voters = await getVoters(id, space);
     const vps = await getVotingPower(
       proposal,
       voters.map((v) => v.voter),

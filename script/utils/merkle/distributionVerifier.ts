@@ -350,7 +350,7 @@ export const distributionVerifier = async (
     override?.proposal ?? (await getProposal(proposalId!));
   console.log(activeProposal);
   console.log(space);
-  const votes = override?.votes ?? (await getVoters(activeProposal.id));
+  const votes = override?.votes ?? (await getVoters(activeProposal.id, space));
   const logPath = setupLogging(activeProposal.id);
   const log = (message: string) => {
     fs.appendFileSync(logPath, `${message}\n`);

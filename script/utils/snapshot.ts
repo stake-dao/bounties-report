@@ -1,5 +1,5 @@
 import request, { gql } from "graphql-request";
-import { SNAPSHOT_ENDPOINT, WEEK } from "./constants";
+import { SDCRV_SPACE, SNAPSHOT_ENDPOINT, WEEK } from "./constants";
 import axios from "axios";
 import { orderBy } from "lodash";
 import { Proposal, Delegation, Vote } from "./types";
@@ -316,15 +316,12 @@ export const getLastClosedProposals = async (space: string, count: number): Prom
   return result.proposals;
 };
 
-/**
- * Get all voters for a proposal
- * @param proposalId - Proposal ID
- * @returns Array of votes
- */
-export const getVoters = async (proposalId: string, power: "positive" | "zero" = "positive"): Promise<any[]> => {
+// Snapshot's VoteWhere has no id_gt cursor. In a closed proposal, skip only
+// the already consumed rows in the boundary second, never the entire second.
+export const getSdCrvBallots = async (proposalId: string, power: "positive" | "zero"): Promise<any[]> => {
   const QUERY_VOTES = gql`
-    query ProposalVotes($where: VoteWhere!) {
-      votes(first: 1000, where: $where, orderBy: "created", orderDirection: desc) {
+    query SdCrvVotes($where: VoteWhere!, $skip: Int!) {
+      votes(first: 1000, skip: $skip, where: $where, orderBy: "created", orderDirection: desc) {
         id
         ipfs
         voter
@@ -337,26 +334,85 @@ export const getVoters = async (proposalId: string, power: "positive" | "zero" =
   `;
 
   const votes: any[] = [];
+  const seen = new Set<string>();
+  const voters = new Set<string>();
   let created: number | undefined;
+  let skip = 0;
   while (true) {
     const result = await request(SNAPSHOT_ENDPOINT, QUERY_VOTES, {
-      where: { proposal: proposalId, ...(power === "zero" ? { vp: 0 } : { vp_gt: 0 }), created_lte: created },
+      where: { proposal: proposalId, space: SDCRV_SPACE, ...(power === "zero" ? { vp: 0 } : { vp_gt: 0 }), created_lte: created },
+      skip,
     });
-    const page = result.votes;
+    const page: Vote[] = result.votes;
     if (!Array.isArray(page)) throw new Error("Missing Snapshot votes page");
-    if (page.length < 1000) {
-      votes.push(...page);
-      break;
+    for (const vote of page) {
+      const voter = vote.voter?.toLowerCase();
+      if (!vote.id || seen.has(vote.id) || !voter || voters.has(voter) || !Number.isSafeInteger(vote.created)) {
+        throw new Error(`Invalid or repeated sdCRV ballot while paginating ${proposalId}`);
+      }
+      seen.add(vote.id);
+      voters.add(voter);
+      votes.push(vote);
     }
-    // One second can contain several direct votes. Read the entire boundary
-    // second on the next page instead of silently dropping the rest of it.
+    if (page.length < 1000) return votes;
     const boundary = page[page.length - 1].created;
-    if (!Number.isSafeInteger(boundary) || page[0].created === boundary) {
-      throw new Error("Cannot paginate an entire Snapshot votes page with the same timestamp");
-    }
-    votes.push(...page.filter((vote: Vote) => vote.created > boundary));
+    skip = (boundary === created ? skip : 0) + page.filter(vote => vote.created === boundary).length;
     created = boundary;
   }
+};
+
+/** Fetch positive voters; other spaces retain their historical pagination. */
+export const getVoters = async (proposalId: string, space?: string): Promise<any[]> => {
+  if (space === SDCRV_SPACE) return getSdCrvBallots(proposalId, "positive");
+  const QUERY_VOTES = gql`
+    query Proposal(
+      $proposal: String!
+      $orderBy: String
+      $orderDirection: OrderDirection
+      $created: Int
+    ) {
+      votes(
+        first: 1000
+        where: { proposal: $proposal, vp_gt: 0, created_lt: $created }
+        orderBy: $orderBy
+        orderDirection: $orderDirection
+      ) {
+        id
+        ipfs
+        voter
+        created
+        choice
+        vp
+        vp_by_strategy
+      }
+    }
+  `;
+
+  let votes: any[] = [];
+  let run = true;
+  let created = null;
+
+  // Fetch all data
+  do {
+    let params: any = {
+      proposal: proposalId,
+      orderBy: "created",
+      orderDirection: "desc",
+    };
+
+    if (created) {
+      params["created"] = created;
+    }
+
+    const result = await request(SNAPSHOT_ENDPOINT, QUERY_VOTES, params);
+
+    if (result.votes?.length > 0) {
+      votes = votes.concat(result.votes);
+      created = result.votes[result.votes.length - 1].created;
+    } else {
+      run = false;
+    }
+  } while (run);
 
   return votes;
 };

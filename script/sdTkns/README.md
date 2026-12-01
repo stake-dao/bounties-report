@@ -28,7 +28,11 @@ Shared merkle logic lives in `script/utils/merkle/` and `script/shared/merkle/`.
 
 ## Attribution des votes automatiques sdCRV
 
-Un vote direct accepté exclut le portefeuille des primes du bot. Pour les autres portefeuilles, le générateur lit leurs préférences au dernier bloc Ethereum dont l’horodatage est inférieur ou égal à celui du bulletin Snapshot du bot. Il vérifie que leurs contributions reproduisent exactement les poids signés par gauge. Si ce contrôle échoue ou si l’attribution est ambiguë au bloc retenu, le calcul s’arrête. Le bot ne signe pas le bloc où il a lu chaque préférence. Un changement pendant la préparation du vote peut donc passer inaperçu si les totaux par gauge restent identiques. Le recalcul automatique couvre les scrutins créés à partir du 21 mai 2025, après le changement de formule de score sdCRV.
+Seuls les portefeuilles délégués au bot à la création de la proposition sont éligibles. Leurs préférences sont lues au dernier bloc Ethereum antérieur ou égal à l’horodatage du bulletin accepté du bot. Comme le bot, le calcul divise par la somme de **tous** les poids enregistrés : si 50 % vont à une gauge absente du scrutin, seuls les 50 % restants contribuent. Un portefeuille qui a aussi voté en direct est payé uniquement selon son bulletin direct ; un bulletin direct à zéro VP exclut également la voie automatique.
+
+Le générateur compare les contributions au bulletin signé **gauge par gauge**. La marge numérique dépend du VP et du nombre de termes additionnés sur la gauge ; elle ne s’applique jamais aux montants de récompenses en wei. Plusieurs combinaisons de votants directs peuvent expliquer le bulletin si elles mènent exactement aux mêmes bénéficiaires automatiques. Si aucun résultat ne correspond, que les bénéficiaires sont ambigus, ou que la recherche dépasse son budget, aucun arbre ne doit être publié. Un changement cosmétique des paramètres Snapshot ne bloque pas ; un changement des stratégies de score ou un historique non vérifiable bloque.
+
+Le bulletin ne contient ni la liste des contributeurs ni le bloc de lecture de chaque préférence. On ne peut donc pas détecter une permutation de préférences pendant la préparation du vote qui laisse tous les totaux par gauge inchangés. Le recalcul automatique couvre les scrutins créés à partir du 21 mai 2025, si les archives nécessaires sont disponibles.
 
 ## Weekly Flow
 

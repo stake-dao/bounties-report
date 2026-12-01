@@ -575,7 +575,7 @@ export async function proposalEligibleDelegatorCount(
   space: string,
   proposal: Awaited<ReturnType<typeof getProposal>>,
 ): Promise<number> {
-  let voters = await getVoters(proposal.id);
+  let voters = await getVoters(proposal.id, space);
   const votingPower = await getVotingPower(
     proposal,
     voters.map((voter) => voter.voter),

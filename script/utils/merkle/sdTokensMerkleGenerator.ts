@@ -109,7 +109,7 @@ export async function generateSdTokensMerkle(
   const addressesPerChoice = getChoiceWhereExistsBribe(allAddressesPerChoice, csvResult);
   
   // Get voters and voting power
-  let voters = await getVoters(proposalId);
+  let voters = await getVoters(proposalId, config.space);
   const vps =
     config.space === SDFXS_SPACE
       ? Object.fromEntries(voters.map((v) => [v.voter.toLowerCase(), Number(v.vp || 0)]))
