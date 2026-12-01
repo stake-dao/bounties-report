@@ -26,28 +26,6 @@
                 "id": 1,
                 "proposals": [
                     {
-                        "id": "0x9051b69e723ad7d585faa0bd05cb0647138fd6715ef27ea689d7fcda46fdfbc8",
-                        "start": "22-10-2026 02:00",
-                        "end": "27-10-2026 15:00"
-                    }
-                ],
-                "distributions": [
-                    {
-                        "step": 1,
-                        "date": "03-11-2026",
-                        "distributed": "12:30"
-                    },
-                    {
-                        "step": 2,
-                        "date": "10-11-2026",
-                        "distributed": "10:34"
-                    }
-                ]
-            },
-            {
-                "id": 2,
-                "proposals": [
-                    {
                         "id": "0xa96718e3cb14ee37922523a4212e984b5b973629fbd148990984e67b63652221",
                         "start": "05-11-2026 02:01",
                         "end": "10-11-2026 15:00"
@@ -57,12 +35,34 @@
                     {
                         "step": 1,
                         "date": "17-11-2026",
-                        "distributed": "12:31"
+                        "distributed": "09:08"
                     },
                     {
                         "step": 2,
                         "date": "24-11-2026",
                         "distributed": "12:31"
+                    }
+                ]
+            },
+            {
+                "id": 2,
+                "proposals": [
+                    {
+                        "id": "0x7e22fd01421f9e4f05cb7ba6242486c1cb236aafa613fddf1cce3c3b7e4e3212",
+                        "start": "19-11-2026 02:00",
+                        "end": "24-11-2026 15:00"
+                    }
+                ],
+                "distributions": [
+                    {
+                        "step": 1,
+                        "date": "01-12-2026",
+                        "distributed": "14:31"
+                    },
+                    {
+                        "step": 2,
+                        "date": "08-12-2026",
+                        "distributed": ""
                     }
                 ]
             }
