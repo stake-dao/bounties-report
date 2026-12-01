@@ -322,13 +322,7 @@ export const getSdCrvBallots = async (proposalId: string, power: "positive" | "z
   const QUERY_VOTES = gql`
     query SdCrvVotes($where: VoteWhere!, $skip: Int!) {
       votes(first: 1000, skip: $skip, where: $where, orderBy: "created", orderDirection: desc) {
-        id
-        ipfs
-        voter
-        created
-        choice
-        vp
-        vp_by_strategy
+        id ipfs voter created choice vp vp_by_strategy
       }
     }
   `;
@@ -361,7 +355,11 @@ export const getSdCrvBallots = async (proposalId: string, power: "positive" | "z
   }
 };
 
-/** Fetch positive voters; other spaces retain their historical pagination. */
+/**
+ * Get all voters for a proposal
+ * @param proposalId - Proposal ID
+ * @returns Array of votes
+ */
 export const getVoters = async (proposalId: string, space?: string): Promise<any[]> => {
   if (space === SDCRV_SPACE) return getSdCrvBallots(proposalId, "positive");
   const QUERY_VOTES = gql`
@@ -438,7 +436,7 @@ const isRetryableAxiosError = (err: any): boolean => {
   );
 };
 
-const postScoresWithRetry = async <T = any>(
+export const postScoresWithRetry = async <T = any>(
   body: unknown,
   attempts: number = 4,
   baseDelayMs: number = 1000
@@ -460,15 +458,6 @@ const postScoresWithRetry = async <T = any>(
   }
   throw lastErr;
 };
-
-export async function getSnapshotStrategyScores(proposal: Proposal, addresses: string[], network: string) {
-  const { data } = await postScoresWithRetry<ScoreResponse>({
-    params: { network, snapshot: parseInt(proposal.snapshot), strategies: proposal.strategies,
-      space: proposal.space.id, addresses },
-  });
-  if (!Array.isArray(data?.result?.scores)) throw new Error("No scores returned from the API");
-  return data.result.scores;
-}
 
 /**
  * Get voting power for a list of addresses
@@ -527,10 +516,23 @@ export const getVotingPower = async (
 
   // Original single-request logic
   try {
-    const scores = await getSnapshotStrategyScores(proposal, addresses, network);
+    const { data } = await postScoresWithRetry<ScoreResponse>({
+      params: {
+        network,
+        snapshot: parseInt(proposal.snapshot),
+        strategies: proposal.strategies,
+        space: proposal.space.id,
+        addresses,
+      },
+    });
+
+    if (!data?.result?.scores) {
+      throw new Error("No scores returned from the API");
+    }
+
     const result: Record<string, number> = {};
 
-    for (const score of scores) {
+    for (const score of data.result.scores) {
       for (const [address, scoreValue] of Object.entries(score)) {
         const normalizedAddress = address.toLowerCase();
         if (!result[normalizedAddress]) {

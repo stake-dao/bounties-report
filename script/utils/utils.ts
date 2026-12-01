@@ -511,6 +511,9 @@ interface Voter {
   vp: number;
 }
 
+/**
+ * Will fetch auto voter delegators at the snapshot block number and add them as voters
+ */
 export const addVotersFromAutoVoter = async (
   space: string,
   proposal: any,
@@ -523,19 +526,17 @@ export const addVotersFromAutoVoter = async (
   if (!autoVoter) {
     return voters;
   }
-
-  const expandedVoters = voters.filter(
-    (voter) => voter.voter.toLowerCase() !== AUTO_VOTER_DELEGATION_ADDRESS.toLowerCase()
-  );
-  const snapshotVoters = new Set(voters.map((voter) => voter.voter.toLowerCase()));
-
   if (space === SDCRV_SPACE) {
-    const contributions = await reconstructSdCrvAutoVote(proposal, autoVoter, snapshotVoters);
-    return expandedVoters.concat(contributions);
+    const direct = new Set(voters.map(v => v.voter.toLowerCase()));
+    return voters.filter(v => v !== autoVoter).concat(await reconstructSdCrvAutoVote(proposal, autoVoter, direct));
   }
 
   const endBlock = await getBlockNumberByTimestamp(proposal.end, "before", mainnet.id);
-  if (!endBlock) throw new Error("Unable to resolve proposal end block for auto voter weights");
+  if (!endBlock) {
+    throw new Error(
+      "Unable to resolve proposal end block for auto voter weights"
+    );
+  }
 
   // Get all delegators until proposal creation
   const delegators = await processAllDelegators(
@@ -590,10 +591,9 @@ export const addVotersFromAutoVoter = async (
     }
   }
 
-  // Score the full cohort first: delegation scores can depend on the other requested addresses.
-  const delegatorAddresses = Object.keys(votersVp).filter((voter) => !snapshotVoters.has(voter));
+  const delegatorAddresses = Object.keys(votersVp);
   if (delegatorAddresses.length === 0) {
-    return expandedVoters;
+    return voters;
   }
 
   const contracts = delegatorAddresses.map((delegatorAddress) => {
@@ -605,7 +605,7 @@ export const addVotersFromAutoVoter = async (
     };
   });
 
-  // The historical registration block must be a bigint, as
+  // The registrations must be read at the proposal end block — a bigint, as
   // viem silently ignores a JS number blockNumber and reads latest state,
   // missing registrations changed after the vote closed. Historical eth_call
   // needs archive state, which the latency-raced client may not serve, so
@@ -625,7 +625,10 @@ export const addVotersFromAutoVoter = async (
   for (const makeClient of clientFactories) {
     try {
       const client = await makeClient();
-      const attempt = await client.multicall({ contracts, blockNumber: BigInt(endBlock) });
+      const attempt = await client.multicall({
+        contracts,
+        blockNumber: BigInt(endBlock),
+      });
       if (attempt.every((r) => r.status === "success")) {
         results = attempt;
         break;
@@ -688,14 +691,18 @@ export const addVotersFromAutoVoter = async (
         Number(weight);
     }
 
-    expandedVoters.push({
-      voter: delegatorAddress,
+    voters.push({
+      voter: delegatorAddress.toLowerCase(),
       choice: choices,
-      vp,
+      vp: vp,
     });
   }
 
-  return expandedVoters;
+  // Remove auto voter to not receive bounty rewards
+  return voters.filter(
+    (voter) =>
+      voter.voter.toLowerCase() !== AUTO_VOTER_DELEGATION_ADDRESS.toLowerCase()
+  );
 };
 
 export const getDelegationVotingPower = async (

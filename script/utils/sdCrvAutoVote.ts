@@ -4,7 +4,7 @@ import { hashTypedData, type PublicClient } from "viem";
 import { isDeepStrictEqual } from "node:util";
 import { SDCRV_SPACE, SNAPSHOT_ENDPOINT, getClient } from "./constants";
 import { getBlockNumberByTimestamp } from "./chainUtils";
-import { getSdCrvBallots, getSnapshotStrategyScores } from "./snapshot";
+import { getSdCrvBallots, postScoresWithRetry } from "./snapshot";
 import { getSdCrvAutoVoteRegistrations, type SdCrvAutoRegistration } from "./sdCrvAutoVoteArchive";
 import { reconcileSdCrvAutoVote } from "./sdCrvAutoVoteReconciliation";
 import type { Proposal } from "./types";
@@ -113,8 +113,12 @@ function registrationWeights(registration: SdCrvAutoRegistration, gauges: Readon
 }
 
 async function getIndividualVotingPower(proposal: Proposal, voter: string) {
-  const scores = await getSnapshotStrategyScores(proposal, [voter], "1");
-  if (scores.length !== proposal.strategies.length) throw new Error("Incomplete sdCRV strategy scores");
+  const { data } = await postScoresWithRetry<{ result?: { scores: Record<string, number>[] } }>({
+    params: { network: "1", snapshot: Number(proposal.snapshot), strategies: proposal.strategies,
+      space: SDCRV_SPACE, addresses: [voter] },
+  });
+  const scores = data.result?.scores;
+  if (!Array.isArray(scores) || scores.length !== proposal.strategies.length) throw new Error("Incomplete sdCRV strategy scores");
   let total = 0;
   for (const score of scores) {
     for (const [address, amount] of Object.entries(score)) {

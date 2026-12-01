@@ -8,11 +8,6 @@ export interface SdCrvAutoVoteCandidate {
   direct: boolean;
 }
 
-function addParts(sum: Choices, parts: Parts) {
-  for (const [index, amount] of parts) sum[index] = (sum[index] ?? 0) + amount;
-  return sum;
-}
-
 function readParts({ weightedChoices, totalWeight, vp }: SdCrvAutoVoteCandidate): Parts {
   if (!Number.isSafeInteger(totalWeight) || totalWeight < 0) throw new Error("Invalid sdCRV weight sum");
   const parts: Parts = [];
@@ -49,7 +44,8 @@ export function reconcileSdCrvAutoVote(signed: Readonly<Choices>, candidates: re
     seen.add(voter);
 
     const parts = readParts(candidate);
-    const choice = addParts({}, parts);
+    const choice: Choices = {};
+    for (const [key, amount] of parts) choice[key] = (choice[key] ?? 0) + amount;
     const vp = Object.values(choice).reduce((total, weight) => total + weight, 0);
     if (!Number.isFinite(vp)) throw new Error("Invalid sdCRV recognized voting power");
     // A wallet is either present in full or absent. Never round a positive
