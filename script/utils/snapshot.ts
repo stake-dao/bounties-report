@@ -318,7 +318,7 @@ export const getLastClosedProposals = async (space: string, count: number): Prom
 
 // Snapshot's VoteWhere has no id_gt cursor. In a closed proposal, skip only
 // the already consumed rows in the boundary second, never the entire second.
-export const getSdCrvBallots = async (proposalId: string, power: "positive" | "zero"): Promise<any[]> => {
+const getSdCrvBallots = async (proposalId: string): Promise<Vote[]> => {
   const QUERY_VOTES = gql`
     query SdCrvVotes($where: VoteWhere!, $skip: Int!) {
       votes(first: 1000, skip: $skip, where: $where, orderBy: "created", orderDirection: desc) {
@@ -327,14 +327,14 @@ export const getSdCrvBallots = async (proposalId: string, power: "positive" | "z
     }
   `;
 
-  const votes: any[] = [];
+  const votes: Vote[] = [];
   const seen = new Set<string>();
   const voters = new Set<string>();
   let created: number | undefined;
   let skip = 0;
   while (true) {
     const result = await request(SNAPSHOT_ENDPOINT, QUERY_VOTES, {
-      where: { proposal: proposalId, space: SDCRV_SPACE, ...(power === "zero" ? { vp: 0 } : { vp_gt: 0 }), created_lte: created },
+      where: { proposal: proposalId, space: SDCRV_SPACE, created_lte: created },
       skip,
     });
     const page: Vote[] = result.votes;
@@ -343,6 +343,9 @@ export const getSdCrvBallots = async (proposalId: string, power: "positive" | "z
       const voter = vote.voter?.toLowerCase();
       if (!vote.id || seen.has(vote.id) || !voter || voters.has(voter) || !Number.isSafeInteger(vote.created)) {
         throw new Error(`Invalid or repeated sdCRV ballot while paginating ${proposalId}`);
+      }
+      if (!Number.isFinite(vote.vp) || vote.vp < 0) {
+        throw new Error(`Invalid sdCRV ballot voting power for ${vote.id}`);
       }
       seen.add(vote.id);
       voters.add(voter);
@@ -356,12 +359,13 @@ export const getSdCrvBallots = async (proposalId: string, power: "positive" | "z
 };
 
 /**
- * Get all voters for a proposal
+ * Read every accepted sdCRV ballot for direct-vote precedence, including zero VP.
+ * The legacy query for other spaces returns positive-VP ballots.
  * @param proposalId - Proposal ID
  * @returns Array of votes
  */
 export const getVoters = async (proposalId: string, space?: string): Promise<any[]> => {
-  if (space === SDCRV_SPACE) return getSdCrvBallots(proposalId, "positive");
+  if (space === SDCRV_SPACE) return getSdCrvBallots(proposalId);
   const QUERY_VOTES = gql`
     query Proposal(
       $proposal: String!
@@ -475,6 +479,7 @@ export const getVotingPower = async (
   batchSize: number = 0, // 0 = no batching (default), >0 = batch size
   delayMs: number = 1000 // delay between batches
 ): Promise<Record<string, number>> => {
+  if (addresses.length === 0) return {};
   // If batching is enabled and we have more addresses than batch size
   if (batchSize > 0 && addresses.length > batchSize) {
     console.log(`Batching ${addresses.length} addresses into chunks of ${batchSize}`);

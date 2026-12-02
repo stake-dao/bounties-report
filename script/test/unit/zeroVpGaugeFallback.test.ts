@@ -38,7 +38,7 @@ const proposal = {
 vi.mock("../../utils/snapshot", () => ({
   getProposal: async () => proposal,
   getVoters: async () => [
-    { voter: DELEGATION_ADDRESS, choice: { "2": 1 }, vp: 0 },
+    { voter: DELEGATION_ADDRESS, choice: { "2": 1 }, vp: 1000 },
   ],
   getVotingPower: async () => ({ [DELEGATION_ADDRESS.toLowerCase()]: 1000 }),
   formatVotingPowerResult: (

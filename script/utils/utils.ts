@@ -518,7 +518,8 @@ export const addVotersFromAutoVoter = async (
   space: string,
   proposal: any,
   voters: Voter[],
-  addressesPerChoice: Record<string, number>
+  addressesPerChoice: Record<string, number>,
+  acceptedBallots: ReadonlyArray<Pick<Voter, "voter">>,
 ): Promise<Voter[]> => {
   const autoVoter = voters.find(
     (v) => v.voter.toLowerCase() === AUTO_VOTER_DELEGATION_ADDRESS.toLowerCase()
@@ -527,7 +528,7 @@ export const addVotersFromAutoVoter = async (
     return voters;
   }
   if (space === SDCRV_SPACE) {
-    const direct = new Set(voters.map(v => v.voter.toLowerCase()));
+    const direct = new Set(acceptedBallots.map(v => v.voter.toLowerCase()));
     return voters.filter(v => v !== autoVoter).concat(await reconstructSdCrvAutoVote(proposal, autoVoter, direct));
   }
 

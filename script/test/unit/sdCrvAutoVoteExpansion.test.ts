@@ -24,18 +24,16 @@ const proposal = {
 };
 const strategy = { name: "delegation", network: "1", params: {} };
 const bot = { voter: AUTO_VOTER_DELEGATION_ADDRESS, id: "bot-ballot", created: ts + 100, choice: { 1: 85, 2: 15 }, vp: 100 };
-const directBallot = { voter: direct, choice: { 1: 1 }, vp: 18 };
+const directBallot = { voter: direct, id: "direct", created: ts + 150, choice: { 1: 1 }, vp: 18 };
+const zeroBallot = { voter: zero, id: "zero-vp", created: ts + 200, choice: { 2: 1 }, vp: 0 };
+const acceptedBallots = [zeroBallot, directBallot, bot];
 
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.hub.mockImplementation(async (_endpoint, query: string, vars) => {
-    if (query.includes("query VoteHistory")) return {
-      settings: { network: "1", strategies: [strategy] }, proposal: [{ mci: 1 }], ballot: [{ mci: 2 }],
+    if (query.includes("query SdCrvProposalStrategies") && vars.id === proposal.id && !query.includes("messages")) return {
+      proposal: { network: "1", strategies: [strategy] },
     };
-    if (query.includes("query ScoringSettings")) return { messages: [] };
-    if (query.includes("query SdCrvVotes") && vars.where.proposal === proposal.id && vars.where.vp === 0) {
-      return { votes: [{ id: "zero-vp-ballot", voter: zero, vp: 0, choice: { 2: 1 }, created: ts + 200 }] };
-    }
     throw new Error("Unexpected Hub query");
   });
   mocks.blockByTime.mockImplementation(async (at: number) => at - ts);
@@ -57,7 +55,7 @@ beforeEach(() => {
 
 describe("sdCRV reward voter expansion", () => {
   it("uses the signed ballot's preferences and pays neither direct account through the bot", async () => {
-    const voters = await addVotersFromAutoVoter(SDCRV_SPACE, proposal, [bot, directBallot], {});
+    const voters = await addVotersFromAutoVoter(SDCRV_SPACE, proposal, [bot, directBallot], {}, acceptedBallots);
     expect(mocks.registrations).toHaveBeenCalledWith(expect.anything(), 10n, 100n);
     expect(mocks.blockByTime).not.toHaveBeenCalledWith(proposal.end, "before", 1);
     // Both direct accounts contributed to the signed aggregate. Only the positive
@@ -68,22 +66,23 @@ describe("sdCRV reward voter expansion", () => {
   it("does not return a payout when the historical inputs cannot reproduce a signed gauge", async () => {
     await expect(addVotersFromAutoVoter(SDCRV_SPACE, proposal, [
       { ...bot, choice: { ...bot.choice, 3: 50 } }, directBallot,
-    ], {})).rejects.toThrow(/sdCRV/i);
+    ], {}, acceptedBallots)).rejects.toThrow(/sdCRV/i);
   });
 
   it("allocates both funded gauges to exact Merkle leaves without paying the direct account twice", async () => {
     const other = "0x" + "dd".repeat(20);
-    mocks.hub.mockResolvedValueOnce({ proposal: { ...proposal, strategies: [strategy] } })
-      .mockResolvedValueOnce({ votes: [
-        bot, { ...directBallot, id: "direct", created: ts + 150 },
-        { voter: other, id: "other", created: ts + 140, choice: { 2: 1 }, vp: 15 },
-      ] });
-    mocks.scores.mockResolvedValueOnce({ data: { result: { scores: [{
-      [bot.voter]: 100, [direct]: 18, [other]: 15,
-    }] } } });
+    const otherBallot = { voter: other, id: "other", created: ts + 140, choice: { 2: 1 }, vp: 15 };
+    const votes = [zeroBallot, directBallot, otherBallot, bot];
+    mocks.hub.mockResolvedValueOnce({ proposal: { ...proposal, strategies: [strategy], votes: votes.length } })
+      .mockResolvedValueOnce({ votes });
+    mocks.scores.mockImplementationOnce(async (_url, { params }) => {
+      expect(new Set(params.addresses)).toEqual(new Set([bot.voter, direct, other]));
+      return { data: { result: { scores: [{ [bot.voter]: 100, [direct]: 18, [other]: 15 }] } } };
+    });
     const { merkle } = await createMultiMerkle(
       [proposal.id], SDCRV_SPACE, [], { [gaugeA]: 78, [gaugeB]: 30 }, {}, {},
     );
+    expect(mocks.hub.mock.calls.filter(([, query]) => query.includes("query SdCrvVotes"))).toHaveLength(1);
     // On A, split 60:18. On B, the independent voter gets all 30:
     // a duplicate auto credit would pay the direct account an extra 15 from B.
     const unit = 10n ** 18n;
@@ -94,9 +93,12 @@ describe("sdCRV reward voter expansion", () => {
     expect(BigInt(merkle.total.toString())).toBe(108n * unit);
   });
 
-  it("refuses a wallet reported in both the positive and zero-VP result sets", async () => {
-    await expect(addVotersFromAutoVoter(SDCRV_SPACE, proposal, [
-      bot, directBallot, { ...directBallot, voter: zero },
-    ], {})).rejects.toThrow(/Conflicting accepted sdCRV ballots/);
+  it("keeps the direct ballot when the bot has zero accepted voting power", async () => {
+    const zeroPowerBot = { ...bot, vp: 0 };
+    const voters = await addVotersFromAutoVoter(SDCRV_SPACE, proposal, [directBallot], {}, [
+      directBallot, zeroPowerBot,
+    ]);
+    expect(voters).toEqual([directBallot]);
+    expect(mocks.registrations).not.toHaveBeenCalled();
   });
 });

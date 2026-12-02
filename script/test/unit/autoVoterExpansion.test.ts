@@ -84,7 +84,8 @@ describe("addVotersFromAutoVoter end-block reads", () => {
       proposal.space.id,
       proposal,
       [autoVoter],
-      addressesPerChoice
+      addressesPerChoice,
+      [autoVoter],
     );
 
     expect(capturedBlockNumbers).toHaveLength(1);
@@ -97,7 +98,8 @@ describe("addVotersFromAutoVoter end-block reads", () => {
       proposal.space.id,
       proposal,
       [autoVoter],
-      addressesPerChoice
+      addressesPerChoice,
+      [autoVoter],
     );
 
     const expanded = voters.find(
@@ -118,7 +120,7 @@ describe("addVotersFromAutoVoter end-block reads", () => {
     resolvedEndBlock = 0;
 
     await expect(
-      addVotersFromAutoVoter(proposal.space.id, proposal, [autoVoter], addressesPerChoice)
+      addVotersFromAutoVoter(proposal.space.id, proposal, [autoVoter], addressesPerChoice, [autoVoter])
     ).rejects.toThrow(/end block/i);
   });
 });
