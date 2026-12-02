@@ -4,7 +4,6 @@ import { parse as parseCsv } from "csv-parse/sync";
 import { formatUnits, toHex, type PublicClient } from "viem";
 import { amountDifference, ATTRIBUTION_DUST_WEI, CSV_ROUNDING_WEI, reportAmount } from "./reportAmounts";
 import {
-  AUTO_VOTER_DELEGATION_ADDRESS,
   BOTMARKETS,
   DELEGATION_ADDRESS,
   ETHEREUM,
@@ -22,20 +21,14 @@ import { processAllDelegators } from "../../utils/cacheUtils";
 import {
   createMultiMerkle,
   eligibleDelegatorCount,
+  getLegacyRewardVoters,
   removeDirectVoterPowerFromDelegators,
 } from "../../utils/merkle/createMultiMerkle";
 import { getClient } from "../../utils/getClients";
 import { ALL_MIGHT_V2 } from "../../utils/reportUtils";
 import { readOtcLanes, type OtcLanes } from "./reportOtc";
+import { getLastClosedProposals, getProposal } from "../../utils/snapshot";
 import {
-  formatVotingPowerResult,
-  getLastClosedProposals,
-  getProposal,
-  getVoters,
-  getVotingPower,
-} from "../../utils/snapshot";
-import {
-  addVotersFromAutoVoter,
   extractAllRawTokenCSVs,
   extractCSV,
   extractProposalChoices,
@@ -575,26 +568,7 @@ export async function proposalEligibleDelegatorCount(
   space: string,
   proposal: Awaited<ReturnType<typeof getProposal>>,
 ): Promise<number> {
-  let voters = await getVoters(proposal.id);
-  const votingPower = await getVotingPower(
-    proposal,
-    voters.map((voter) => voter.voter),
-    SPACE_TO_CHAIN_ID[space],
-    false,
-    10,
-    1000,
-  );
-  voters = formatVotingPowerResult(voters, votingPower);
-  voters = await addVotersFromAutoVoter(
-    space,
-    proposal,
-    voters,
-    extractProposalChoices(proposal),
-  );
-  voters = voters.filter(
-    (voter) =>
-      voter.voter.toLowerCase() !== AUTO_VOTER_DELEGATION_ADDRESS.toLowerCase(),
-  );
+  const voters = await getLegacyRewardVoters(space, proposal, extractProposalChoices(proposal));
 
   const delegators = await processAllDelegators(
     space,

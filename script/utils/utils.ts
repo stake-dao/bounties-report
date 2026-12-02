@@ -9,6 +9,7 @@ import {
   MERKLE_CREATION_BLOCK_BSC,
   MERKLE_CREATION_BLOCK_ETH,
   SDBAL_SPACE,
+  SDCRV_SPACE,
   SPECTRA_SPACE,
   getClient,
 } from "./constants";
@@ -26,6 +27,7 @@ import { bsc, mainnet } from "../utils/chains";
 import { createBlockchainExplorerUtils } from "./explorerUtils";
 import { processAllDelegators } from "./cacheUtils";
 import { getBlockNumberByTimestamp } from "./chainUtils";
+import { reconstructSdCrvAutoVote } from "./sdCrvAutoVote";
 import { getAvailableEndpoints } from "./rpcConfig";
 import {
   canComputeSdFxsVotingPower,
@@ -503,6 +505,8 @@ export const getChoicesBasedOnReport = (
 
 interface Voter {
   voter: string;
+  id?: string;
+  created?: number;
   choice: Record<string, number>;
   vp: number;
 }
@@ -514,13 +518,18 @@ export const addVotersFromAutoVoter = async (
   space: string,
   proposal: any,
   voters: Voter[],
-  addressesPerChoice: Record<string, number>
+  addressesPerChoice: Record<string, number>,
+  acceptedBallots: ReadonlyArray<Pick<Voter, "voter">>,
 ): Promise<Voter[]> => {
   const autoVoter = voters.find(
     (v) => v.voter.toLowerCase() === AUTO_VOTER_DELEGATION_ADDRESS.toLowerCase()
   );
   if (!autoVoter) {
     return voters;
+  }
+  if (space === SDCRV_SPACE) {
+    const direct = new Set(acceptedBallots.map(v => v.voter.toLowerCase()));
+    return voters.filter(v => v !== autoVoter).concat(await reconstructSdCrvAutoVote(proposal, autoVoter, direct));
   }
 
   const endBlock = await getBlockNumberByTimestamp(proposal.end, "before", mainnet.id);

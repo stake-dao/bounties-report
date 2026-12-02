@@ -29,7 +29,7 @@ import {
   getChoiceWhereExistsBribe,
   getDelegationVotingPower,
 } from "../utils";
-import { Log, MerkleStat } from "../types";
+import { Log, MerkleStat, type Proposal } from "../types";
 import MerkleTree from "merkletreejs";
 import keccak256 from "keccak256";
 import { processAllDelegators } from "../cacheUtils";
@@ -63,6 +63,21 @@ export function eligibleDelegatorCount(
   return Object.values(delegatorsVotingPower).filter(
     (vp) => vp > vpThreshold - epsilon,
   ).length - 1;
+}
+
+export async function getLegacyRewardVoters(
+  space: string,
+  proposal: Proposal,
+  addressesPerChoice: Record<string, number>,
+) {
+  const ballots = await getVoters(proposal.id, space);
+  let voters = ballots.filter(ballot => ballot.vp > 0);
+  const vps = await getVotingPower(
+    proposal, voters.map(voter => voter.voter), SPACE_TO_CHAIN_ID[space], false, 10, 1000,
+  );
+  voters = formatVotingPowerResult(voters, vps);
+  voters = await addVotersFromAutoVoter(space, proposal, voters, addressesPerChoice, ballots);
+  return voters.filter(voter => voter.voter.toLowerCase() !== AUTO_VOTER_DELEGATION_ADDRESS.toLowerCase());
 }
 
 /**
@@ -108,33 +123,7 @@ export const createMultiMerkle = async (
     const addressesPerChoice: Record<string, ChoiceBribe> =
       getChoiceWhereExistsBribe(allAddressesPerChoice, csvResult);
 
-    // Here, we should have delegation voter + all other voters
-    // Object with vp property
-    let voters = await getVoters(id);
-    const vps = await getVotingPower(
-      proposal,
-      voters.map((v) => v.voter),
-      SPACE_TO_CHAIN_ID[space],
-      false,
-      10,
-      1000
-    );
-
-    voters = formatVotingPowerResult(voters, vps);
-
-    voters = await addVotersFromAutoVoter(
-      space,
-      proposal,
-      voters,
-      allAddressesPerChoice
-    );
-
-    // Should be already done but remove the autovoter address again to be sure
-    voters = voters.filter(
-      (voter) =>
-        voter.voter.toLowerCase() !==
-        AUTO_VOTER_DELEGATION_ADDRESS.toLowerCase()
-    );
+    const voters = await getLegacyRewardVoters(space, proposal, allAddressesPerChoice);
 
     const delegators = await processAllDelegators(
       space,
