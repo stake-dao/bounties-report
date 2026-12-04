@@ -1,0 +1,43 @@
+{
+  "protocol": "fxn",
+  "period": 1796256000,
+  "aggregator": "0xDBd24b092f686b12650EC1450e3A7138F714506c",
+  "totals": {
+    "sdInTotal": 64.11113108742917,
+    "sdAssigned": 64.11113108742917,
+    "wethInTotal": 0,
+    "wethOutTotal": 0
+  },
+  "dropped": {
+    "tokensNotSwapped": [],
+    "wethNotSwapped": true
+  },
+  "perToken": {
+    "0xdbdb4d16eda451d0503b854cf79d55697f90c8df": {
+      "mappedWeth": 0,
+      "sd": 7.063113090093192,
+      "mappedNative": 7.063113090093192
+    },
+    "0x365accfca291e7d3914637abf1f7635db165bb09": {
+      "mappedWeth": 0,
+      "sd": 57.048017997335975
+    }
+  },
+  "txs": [
+    {
+      "tx": "0x7b46e1b9b87ecedd5a59ffe22bb90a5eafaa87b10e441f57e255b33086517b42",
+      "wethIn": 0,
+      "wethOut": 0,
+      "sdIn": 64.11113108742917,
+      "nativeIn": 7.063113090093192,
+      "nativeOut": 64.11113108742917,
+      "nativeShareSd": 57.048017997335975,
+      "wethBasis": 0,
+      "tokenWeth": {},
+      "tokenSd": {
+        "0xdbdb4d16eda451d0503b854cf79d55697f90c8df": 7.063113090093192,
+        "0x365accfca291e7d3914637abf1f7635db165bb09": 57.048017997335975
+      }
+    }
+  ]
+}
