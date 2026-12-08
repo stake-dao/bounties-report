@@ -35,7 +35,7 @@
                     {
                         "step": 1,
                         "date": "17-11-2026",
-                        "distributed": "09:08"
+                        "distributed": "12:31"
                     },
                     {
                         "step": 2,
@@ -62,7 +62,7 @@
                     {
                         "step": 2,
                         "date": "08-12-2026",
-                        "distributed": ""
+                        "distributed": "14:31"
                     }
                 ]
             }
