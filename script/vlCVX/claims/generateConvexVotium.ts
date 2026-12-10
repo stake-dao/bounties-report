@@ -12,7 +12,7 @@ import {
   CVX_GAUGE_VOTE_PLATFORM_FXN,
   WEEK,
 } from "../../utils/constants";
-import { expandDelegateVotes } from "../../shared/effectiveVotes";
+import { expandDelegateVotes, type EffectiveVote } from "../../shared/effectiveVotes";
 import {
   getOnChainProposal,
   getOnChainVoters,
@@ -33,12 +33,18 @@ import {
   getTokenAddress as getTokenAddressFromService,
   getTokenDecimals as getTokenDecimalsFromService,
 } from "../../utils/tokenService";
-import { getTokenPrices, TokenIdentifier } from "../../utils/priceUtils";
 import { getAddress, isAddress } from "viem";
 import {
   normalizeVotiumTokenAddress,
   reconcileVotiumClaimAllocations,
 } from "./votiumClaimAllocations";
+import {
+  fetchVotiumPrices,
+  invalidateVotiumVerification,
+  publishVotiumVerification,
+  type VotiumRoundEvidence,
+  type VotiumVerification,
+} from "./votiumVerification";
 
 interface Forwarder {
   address: string;
@@ -114,6 +120,17 @@ function customReplacer(_key: string, value: any): any {
   return value;
 }
 
+function preferredBallots(votes: EffectiveVote[]) {
+  const byWallet = new Map<string, EffectiveVote>();
+  for (const vote of votes) {
+    const wallet = vote.voter.toLowerCase();
+    if (!byWallet.has(wallet) || byWallet.get(wallet)?.viaDelegate !== undefined) {
+      byWallet.set(wallet, vote);
+    }
+  }
+  return byWallet;
+}
+
 /**
  * Identify every wallet whose Votium rewards are forwarded to Stake DAO and
  * classify it against the same pinned round:
@@ -146,14 +163,7 @@ export async function getAllForwarders(
   // contributing weight once it votes itself, so a wallet never carries two
   // live legs. If an own vote and a virtual slice ever coexisted anyway, the
   // own vote must win — routing and VP both key on this entry.
-  const voteByAddress = new Map<string, any>();
-  for (const vote of proposalVoters) {
-    const key = vote.voter.toLowerCase();
-    const existing = voteByAddress.get(key);
-    if (!existing || existing.viaDelegate !== undefined) {
-      voteByAddress.set(key, vote);
-    }
-  }
+  const voteByAddress = preferredBallots(proposalVoters);
 
   let indexedForwarders: string[] = [];
   try {
@@ -288,14 +298,15 @@ function computeVoteSharesForGauge(
 /**
  * Aggregate bribes by token for overall distribution
  */
-async function aggregateBribesByToken(
+function aggregateBribesByToken(
   gaugeBribes: any[],
   matchingBribesAggregated: any,
   delegationShare: number,
-  bribesType: "curve" | "fxn"
+  bribesType: "curve" | "fxn",
+  tokens: VotiumVerification["tokens"]
 ) {
   for (const bribe of gaugeBribes) {
-    const tokenKey = await getTokenAddress(bribe.token);
+    const { address: tokenKey, decimals } = tokens[bribe.token];
 
     if (!matchingBribesAggregated[tokenKey]) {
       matchingBribesAggregated[tokenKey] = {
@@ -317,7 +328,6 @@ async function aggregateBribesByToken(
       );
     } else {
       // Convert bribe amount to wei
-      const decimals = await getTokenDecimals(tokenKey);
       delegatedClaimOverall = BigInt(
         Math.floor(Number(bribe.amount) * delegationShare * 10 ** decimals)
       );
@@ -400,6 +410,7 @@ async function processGaugeVotes(
   perAddressTokenAllocations: Record<string, Record<string, bigint>>,
   matchingBribesAggregated: any,
   bribesType: "curve" | "fxn",
+  tokens: VotiumVerification["tokens"],
   transformGauges = false,
   individualLegs: Record<string, Set<"curve" | "fxn">> = {}
 ): Promise<number> {
@@ -432,6 +443,9 @@ async function processGaugeVotes(
 
   // Map gauges to proposal choices (on-chain choices are gauge addresses)
   const gaugeMapping = associateGaugesPerIdOnChain(proposal, gauges);
+  // Use the same winning ballot for gauge weights as for the forwarder's
+  // route and VP. A sync delta can leave a positive virtual slice after an own vote.
+  const rawBallots = [...preferredBallots(votes).values()];
   let processedGauges = 0;
 
   // Process each gauge
@@ -478,7 +492,7 @@ async function processGaugeVotes(
 
     // Per-address vote shares for this gauge (reused for every bribe below)
     const addressShares = computeVoteSharesForGauge(
-      votesForGauge,
+      rawBallots,
       gaugeInfo.choiceId,
       forwarders,
       totalChoiceScore
@@ -509,11 +523,12 @@ async function processGaugeVotes(
       forwarders
     );
 
-    await aggregateBribesByToken(
+    aggregateBribesByToken(
       gaugeBribes,
       matchingBribesAggregated,
       delegationShare,
-      bribesType
+      bribesType,
+      tokens
     );
 
     // Distribute bribes among forwarders for per-address tracking
@@ -536,7 +551,7 @@ async function processGaugeVotes(
             tokenAllocations[forwarder.address] = {};
           }
 
-          const tokenKey = await getTokenAddress(bribe.token);
+          const { address: tokenKey, decimals } = tokens[bribe.token];
 
           if (!tokenAllocations[forwarder.address][tokenKey]) {
             tokenAllocations[forwarder.address][tokenKey] = {
@@ -562,7 +577,6 @@ async function processGaugeVotes(
           if (brideAmountNum > 1e10) {
             amountInWei = BigInt(Math.floor(Number(bribe.amount) * share));
           } else {
-            const decimals = await getTokenDecimals(tokenAddress);
             amountInWei = BigInt(Math.floor(Number(bribe.amount) * share * 10 ** decimals));
           }
 
@@ -727,32 +741,32 @@ async function fetchProposalVotesWithAddressBreakdown(
 }
 
 /**
- * Fetch bribes from Llama Airforce with timeout handling
+ * Pin the exact Llama Airforce round and expansion inputs used by allocation.
  */
-async function fetchBribes(chain: string, targetEnd?: number) {
+export async function fetchBribes(
+  chain: "cvx-crv" | "cvx-fxn",
+  proposal: { id: string; end: number; snapshot: string },
+  delegators: VotiumRoundEvidence["delegators"]
+): Promise<VotiumRoundEvidence> {
+  const targetEnd = proposal.end;
+  const epoch = Number(proposal.snapshot);
+  if (!/^\d+$/.test(proposal.id) || !/^\d+$/.test(proposal.snapshot) ||
+      !Number.isSafeInteger(epoch) || !Number.isSafeInteger(targetEnd) || targetEnd <= 0) {
+    throw new Error(`Missing or invalid Votium proposal evidence for ${chain}`);
+  }
   try {
     // Add timeout to fetch requests
-    const fetchWithTimeout = async (url: string, timeout = 30000) => {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), timeout);
-
-      try {
-        const response = await fetch(url, { signal: controller.signal });
-        clearTimeout(timeoutId);
-        return response;
-      } catch (error) {
-        clearTimeout(timeoutId);
-        throw error;
-      }
+    const fetchJson = async (url: string) => {
+      const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+      if (!response.ok) throw new Error(`Votium source HTTP ${response.status}: ${url}`);
+      return response.json();
     };
 
     const roundsUrl = `https://api.llama.airforce/bribes/votium/${chain}/rounds`;
-    const roundsResponse = await fetchWithTimeout(roundsUrl);
-    const roundsData = await roundsResponse.json();
+    const roundsData = await fetchJson(roundsUrl);
 
-    if (!roundsData.rounds || roundsData.rounds.length === 0) {
-      console.warn(`No rounds found for ${chain}`);
-      return null;
+    if (!Array.isArray(roundsData?.rounds) || roundsData.rounds.length === 0) {
+      throw new Error(`No rounds found for ${chain}`);
     }
 
     // Pick the round ALIGNED with the target proposal, not blindly the max:
@@ -761,32 +775,61 @@ async function fetchBribes(chain: string, targetEnd?: number) {
     // the first whose end is within 3 days of the proposal end.
     const candidates = [...roundsData.rounds].sort((a, b) => b - a).slice(0, 3);
     for (const round of candidates) {
+      if (!/^\d+$/.test(String(round))) throw new Error(`Invalid Votium round for ${chain}`);
       const bribesUrl = `https://api.llama.airforce/bribes/votium/${chain}/${round}`;
-      const bribesResponse = await fetchWithTimeout(bribesUrl);
-      const bribesData = await bribesResponse.json();
+      const bribesData = await fetchJson(bribesUrl);
+      const fetchedAt = Math.floor(Date.now() / 1000);
 
       const roundEnd = Number(bribesData?.epoch?.end);
       if (
-        !targetEnd ||
-        (Number.isFinite(roundEnd) &&
-          roundEnd > 0 &&
-          Math.abs(roundEnd - targetEnd) <= 3 * 86400)
+        Number.isFinite(roundEnd) &&
+        roundEnd > 0 &&
+        Math.abs(roundEnd - targetEnd) <= 3 * 86400
       ) {
+        if (!Array.isArray(bribesData?.epoch?.bribes)) {
+          throw new Error(`Missing Votium bribe array for ${chain} round ${round}`);
+        }
         console.log(`Fetching bribes for ${chain} round ${round}`);
-        return bribesData;
+        return {
+          url: bribesUrl,
+          fetchedAt,
+          data: bribesData,
+          proposalId: proposal.id,
+          proposalEnd: targetEnd,
+          epoch,
+          delegators,
+        };
       }
       console.log(
         `Skipping ${chain} round ${round} (end ${roundEnd}) — not aligned with proposal end ${targetEnd}`
       );
     }
 
-    console.warn(
+    throw new Error(
       `No ${chain} Votium round aligned with proposal end ${targetEnd} among the last ${candidates.length} rounds`
     );
-    return null;
   } catch (error) {
     console.error(`Error fetching bribes for ${chain}:`, error);
-    return null;
+    throw error;
+  }
+}
+
+/** Resolve once per run; allocation and the archive use these same entries. */
+async function collectRoundTokens(
+  round: VotiumRoundEvidence,
+  tokens: VotiumVerification["tokens"]
+): Promise<void> {
+  for (const bribe of (round.data as any).epoch.bribes) {
+    if (typeof bribe?.token !== "string" || !bribe.token) {
+      throw new Error("Missing Votium bribe token identifier");
+    }
+    if (Object.prototype.hasOwnProperty.call(tokens, bribe.token)) continue;
+    const address = await getTokenAddress(bribe.token);
+    const decimals = await getTokenDecimals(address);
+    if (!Number.isInteger(decimals) || decimals < 0 || decimals > 255) {
+      throw new Error(`Invalid Votium token decimals for ${bribe.token}`);
+    }
+    tokens[bribe.token] = { address, decimals };
   }
 }
 
@@ -927,6 +970,15 @@ export async function generateConvexVotiumBounties(
 
     console.log(`Epoch: ${currentEpoch} (${new Date(Number(currentEpoch) * 1000).toLocaleDateString('en-GB')})`);
 
+    const period = Number(currentEpoch) + 604800;
+    const rootDir = path.resolve(__dirname, "../../..");
+    const outputDir = path.join(rootDir, "weekly-bounties", period.toString(), "votium");
+    ensureDirExists(outputDir);
+    // Invalidate rewards AND evidence before source reads, including early
+    // failures and the no-forwarders return. A rerun must not leave stale inputs.
+    invalidateVotiumVerification(outputDir);
+    const tokens: VotiumVerification["tokens"] = Object.create(null);
+
     // TEST-ONLY fork escape hatch (see 2_repartition): allows reading an
     // active proposal and approximating the forwarder-check block. In
     // production (unset) finality is enforced: endTime + equalizer overtime.
@@ -962,10 +1014,12 @@ export async function generateConvexVotiumBounties(
     );
     // Explode delegate votes into per-delegator virtual votes: downstream,
     // every wallet is a plain voter with its exact contributing weight.
+    const curveDelegators: VotiumRoundEvidence["delegators"] = {};
     const curveVotes = await expandDelegateVotes(
       curveVotesRaw,
       curveProposal,
-      ethereumClient
+      ethereumClient,
+      curveDelegators
     );
 
     // Get block for the forwarder check: on-chain, proposal.snapshot is a
@@ -993,11 +1047,6 @@ export async function generateConvexVotiumBounties(
       Number(currentEpoch)
     );
 
-    if (curveForwarders.length === 0) {
-      console.warn("No forwarders found!");
-      return;
-    }
-
     // Initialize tracking structures
     let tokenAllocations: Record<string, TokenAllocation> = {};
     let perAddressTokenAllocations: Record<
@@ -1020,7 +1069,9 @@ export async function generateConvexVotiumBounties(
 
     // Process Curve votes and bribes
     console.log("Processing Curve gauges...");
-    const curveBribes = await fetchBribes("cvx-crv", curveProposal.end);
+    const curveRound = await fetchBribes("cvx-crv", curveProposal, curveDelegators);
+    await collectRoundTokens(curveRound, tokens);
+    const curveBribes = curveRound.data;
 
     // Process Curve votes to get address breakdown
     const votesCurveResult = await fetchProposalVotesWithAddressBreakdown(
@@ -1046,17 +1097,18 @@ export async function generateConvexVotiumBounties(
       perAddressTokenAllocations,
       matchingBribesAggregated,
       "curve",
+      tokens,
       false,
       individualLegsByWallet
     );
     console.log(`Processed ${curveGaugesProcessed} Curve gauges with bribes`);
 
-    // Process FXN votes and bribes (skipped cleanly while the FXN platform
-    // has no proposal yet — getOnChainProposal throws into this catch)
+    // Both platforms are required by the verification evidence contract.
     console.log("Processing FXN gauges...");
     let fxnGaugesProcessed = 0;
     let fxnAddressBreakdown: any = {};
     let fxnForwarders: Forwarder[] = [];
+    let fxnRound: VotiumRoundEvidence;
 
     try {
       const fxnProposal = await getOnChainProposal(
@@ -1076,12 +1128,16 @@ export async function generateConvexVotiumBounties(
         fxnProposal,
         ethereumClient
       );
+      const fxnDelegators: VotiumRoundEvidence["delegators"] = {};
       const fxnVotes = await expandDelegateVotes(
         fxnVotesRaw,
         fxnProposal,
-        ethereumClient
+        ethereumClient,
+        fxnDelegators
       );
-      const fxnBribes = await fetchBribes("cvx-fxn", fxnProposal.end);
+      fxnRound = await fetchBribes("cvx-fxn", fxnProposal, fxnDelegators);
+      await collectRoundTokens(fxnRound, tokens);
+      const fxnBribes = fxnRound.data;
 
       // FXN forwarders must be resolved from the FXN proposal itself. The end
       // block is platform-specific even though both platforms currently share
@@ -1133,42 +1189,26 @@ export async function generateConvexVotiumBounties(
         perAddressTokenAllocations,
         matchingBribesAggregated,
         "fxn",
+        tokens,
         true,
         individualLegsByWallet
       );
       console.log(`Processed ${fxnGaugesProcessed} FXN gauges with bribes`);
     } catch (error) {
       console.error("Error processing FXN gauges:", error);
+      throw error;
     }
 
     // Store original tokenAllocations for USD values
     const originalTokenAllocations: Record<string, TokenAllocation> =
       JSON.parse(JSON.stringify(tokenAllocations));
 
-    // Use the period from VOTIUM_FORWARDER_REGISTRY + one week (bc distribution is done on thursday) instead of current timestamp
-    const rootDir = path.resolve(__dirname, "../../..");
-    const weeklyBountiesDir = path.join(rootDir, "weekly-bounties");
-    ensureDirExists(weeklyBountiesDir);
-
-    const periodFolder = path.join(
-      weeklyBountiesDir,
-      (Number(currentEpoch) + 604800).toString(),
-      "votium"
-    );
-    ensureDirExists(periodFolder);
-    const outputDir = periodFolder;
-
-    // Invalidate any previous output for this period BEFORE computing: if this
-    // run fails midway, downstream consumers (delegators merkle fee +
-    // votium-covered subtraction) must find NO file — their absent-file path
-    // is safe (fee = 0) — rather than silently consume stale allocations.
-    fs.rmSync(path.join(outputDir, "forwarders_voted_rewards.json"), {
-      force: true,
-    });
-
     // Initialize variables outside try block so they're accessible in summary
-    let claimedTokenAmounts: Record<string, bigint> = {};
-    let tokenPrices: Record<string, number> = {};
+    const claimedTokenAmounts: Record<string, bigint> = {};
+    const tokenPrices: Record<string, number> = {};
+    const tokenDecimals: Record<string, number> = {};
+    let archivedPrices: VotiumVerification["prices"];
+    let claimWindow: VotiumVerification["claimWindow"];
 
     // Fetch and save claimed bounties
     try {
@@ -1177,13 +1217,20 @@ export async function generateConvexVotiumBounties(
         "ethereum",
         Number(currentEpoch)
       );
-      const latestBlock = await ethereumClient.getBlockNumber();
+      const latestBlock = Number(await ethereumClient.getBlockNumber());
+      if (!Number.isSafeInteger(blockNumber1) || blockNumber1 <= 0 ||
+          !Number.isSafeInteger(latestBlock) || latestBlock < blockNumber1) {
+        throw new Error("Invalid Votium claim scan block range");
+      }
+      claimWindow = {
+        fromBlock: String(blockNumber1), toBlock: String(latestBlock),
+      };
 
       // Fetch and process claimed bounties using the aggregated bribes
       const { votiumConvexBounties, protocolBounties } =
         await fetchAndProcessClaimedBounties(
           blockNumber1,
-          Number(latestBlock),
+          latestBlock,
           matchingBribesAggregated
         );
 
@@ -1207,23 +1254,11 @@ export async function generateConvexVotiumBounties(
         claimedTokenAmounts[token] += BigInt(bounty.amount);
       }
 
-      // Get token prices for claimed tokens
-      tokenPrices = {};
-      const tokenIdentifiers: TokenIdentifier[] = [];
-
-      for (const token of Object.keys(claimedTokenAmounts)) {
-        tokenIdentifiers.push({ chainId: 1, address: token });
-      }
-
-      const prices = await getTokenPrices(tokenIdentifiers);
-      for (const [key, price] of Object.entries(prices)) {
-        const address = key.slice(key.indexOf(":") + 1);
-        tokenPrices[normalizeVotiumTokenAddress(address)] = price;
-      }
-
-      const tokenDecimals: Record<string, number> = {};
-      for (const token of Object.keys(claimedTokenAmounts)) {
-        tokenDecimals[token] = await getTokenDecimals(token);
+      archivedPrices = await fetchVotiumPrices(Object.keys(claimedTokenAmounts));
+      for (const [token, quote] of Object.entries(archivedPrices)) {
+        tokenPrices[token] = Number(quote.price);
+        const roundToken = Object.values(tokens).find((entry) => entry.address === token);
+        tokenDecimals[token] = roundToken?.decimals ?? await getTokenDecimals(token);
       }
 
       const reconciled = reconcileVotiumClaimAllocations({
@@ -1353,8 +1388,17 @@ export async function generateConvexVotiumBounties(
       "forwarders_voted_rewards.json"
     );
 
-    fs.writeFileSync(
-      perAddressPath,
+    publishVotiumVerification(
+      outputDir,
+      {
+        schemaVersion: 1,
+        period,
+        generatedAt: perAddressOutput.meta.generatedAt,
+        claimWindow,
+        prices: archivedPrices,
+        rounds: { curve: curveRound, fxn: fxnRound },
+        tokens,
+      },
       JSON.stringify(cleanedPerAddressOutput, customReplacer)
     );
 
@@ -1363,7 +1407,7 @@ export async function generateConvexVotiumBounties(
     let totalDistributedUsd = 0;
 
     for (const [token, claimedAmount] of Object.entries(claimedTokenAmounts)) {
-      const decimals = await getTokenDecimals(token);
+      const decimals = tokenDecimals[token];
       const distributedWei = Object.values(perAddressTokenAllocations).reduce(
         (sum, userAllocs) => sum + (userAllocs[token] || 0n),
         0n
