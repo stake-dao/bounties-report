@@ -240,6 +240,37 @@ jobs:
           TEST_TELEGRAM_API_KEY: ${{ secrets.TEST_TELEGRAM_API_KEY }}
           TEST_TELEGRAM_CHAT_ID: ${{ secrets.TEST_TELEGRAM_CHAT_ID }}
 
+      # Watchdog's pre-submit check reads this exact pushed commit, never latest or main.
+      - name: Record voters candidate
+        if: inputs.type == 'voters' && inputs.step == 'merkle'
+        run: |
+          WEEK=604800
+          PERIOD=$(( $(date +%s) / WEEK * WEEK ))
+          if [ -n "$MAESTRO_DISPATCH_ID" ] && [[ "$MAESTRO_DISPATCH_ID" != "votemarket-v2:${PERIOD}:"* ]]; then
+            echo "Dispatch does not match current reward epoch ${PERIOD}." >&2
+            exit 1
+          fi
+          git fetch --quiet origin main
+          COMMIT=$(git rev-parse HEAD)
+          git merge-base --is-ancestor "$COMMIT" origin/main
+          git cat-file -e "$COMMIT:bounties-reports/$PERIOD/vlCVX/vlcvx_merkle.json"
+          test -z "$(git status --porcelain -- "bounties-reports/$PERIOD")"
+          jq -n --arg sha "$COMMIT" --argjson period "$PERIOD" --arg reused "$REUSED" \
+            '{status:"executed",reason:"vlCVX voters candidate pushed",commitHash:$sha,period:$period,reused:($reused == "true")}' \
+            > /tmp/job_result.json
+        env:
+          MAESTRO_DISPATCH_ID: ${{ inputs.dispatch_id }}
+          REUSED: ${{ steps.voters_merkle_state.outputs.skip }}
+
+      - name: Upload voters candidate
+        if: inputs.type == 'voters' && inputs.step == 'merkle'
+        uses: actions/upload-artifact@v4
+        with:
+          name: job-result
+          path: /tmp/job_result.json
+          if-no-files-found: error
+          retention-days: 7
+
       # ── Publish (on-chain root verified, post-submit) ──
       - name: Pull latest before publish
         if: inputs.step == 'publish'
