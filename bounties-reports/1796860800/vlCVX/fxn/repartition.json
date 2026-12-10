@@ -1,0 +1,11 @@
+{
+  "proposalId": "9",
+  "snapshotBlock": 248,
+  "distribution": {
+    "0x181ae03a7f3f320ec1255c913c9cb63fce12f77a": {
+      "tokens": {
+        "0x73968b9a57c6e53d41345fd57a6e6ae27d6cdb2f": "88833001006083797943"
+      }
+    }
+  }
+}
