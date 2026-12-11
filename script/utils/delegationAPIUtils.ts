@@ -3,8 +3,41 @@ import { DelegationEventAPI, DelegationAPIResponse, DelegatorData } from "./type
 import { DELEGATION_ADDRESS, getClient } from "./constants";
 import { processAllDelegators } from "./cacheUtils";
 
-// StakeDAO Snapshot GraphQL API endpoint
-const GRAPHQL_ENDPOINT = "https://snapshot-indexer.contact-69d.workers.dev/v1/graphql";
+// Stake DAO hub (hono-api), through its Worker, which CI runners reach without an edge challenge.
+// The route serves the Snapshot delegation events of the ledger, oldest first, with the Ethereum
+// block the indexer had reached before reading them.
+const DELEGATIONS_ENDPOINT = "https://data-hub.contact-69d.workers.dev/v1/merkles/delegations";
+
+interface HubDelegations {
+  chainId: number;
+  indexedBlock: number;
+  events: {
+    id: string;
+    space: string;
+    delegator: string;
+    delegate: string;
+    event: "Set" | "Clear";
+    timestamp: number;
+    block: number;
+  }[];
+}
+
+// The hub's answer in the shape the rest of this file reads.
+const toAPIResponse = (hub: HubDelegations | undefined): DelegationAPIResponse => {
+  if (!Array.isArray(hub?.events)) {
+    throw new Error("No events array in the hub's delegations response");
+  }
+  return {
+    DelegationEvent: hub.events.map((e) => ({
+      ...e,
+      timestamp: String(e.timestamp),
+      block: String(e.block),
+    })),
+    chain_metadata: Number.isSafeInteger(hub.indexedBlock)
+      ? [{ chain_id: hub.chainId, latest_processed_block: hub.indexedBlock }]
+      : [],
+  };
+};
 
 // Cache for API response (avoid multiple fetches in same session)
 let cachedAPIResponse: DelegationAPIResponse | null = null;
@@ -52,44 +85,17 @@ export const fetchAllDelegationEventsFromGraphQL = async (
     return cachedAPIResponse.DelegationEvent;
   }
 
-  const query = `
-    query GetAllDelegationEvents {
-      DelegationEvent(order_by: { timestamp: desc }) {
-        id
-        space
-        delegator
-        delegate
-        event
-        timestamp
-        block
-      }
-      chain_metadata(where: { chain_id: { _eq: 1 } }) {
-        chain_id
-        latest_processed_block
-      }
-    }
-  `;
-
   try {
-    console.log("Fetching all delegation events from GraphQL...");
-    const response = await axios.post<{ data: DelegationAPIResponse }>(
-      GRAPHQL_ENDPOINT,
-      { query },
-      {
-        timeout: 60000, // 60 second timeout (large response)
-        headers: {
-          "Content-Type": "application/json",
-        },
-      }
-    );
+    console.log("Fetching all delegation events from the hub...");
+    const response = await axios.get<HubDelegations>(DELEGATIONS_ENDPOINT, {
+      timeout: 60000, // 60 second timeout (large response)
+    });
 
-    if (!Array.isArray(response.data?.data?.DelegationEvent)) {
-      throw new Error("No DelegationEvent array in GraphQL response");
-    }
+    const data = toAPIResponse(response.data);
 
-    await assertGraphQLCoverage(response.data.data, currentPeriodTimestamp);
+    await assertGraphQLCoverage(data, currentPeriodTimestamp);
     // Only cache responses whose coverage was checked successfully.
-    cachedAPIResponse = response.data.data;
+    cachedAPIResponse = data;
     cacheTimestamp = now;
     
     console.log(`Fetched ${cachedAPIResponse.DelegationEvent.length} total delegation events from GraphQL`);
