@@ -1,6 +1,8 @@
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { getClient } from "../utils/getClients";
+import { SDFXS_UNIVERSAL_MERKLE } from "../utils/constants";
+import { readSdFxsTree } from "../sdTkns/sdFxsSafety";
 
 const URD_ABI = [
   {
@@ -25,7 +27,37 @@ const URD_ABI = [
 
 const ZERO_ROOT = "0x0000000000000000000000000000000000000000000000000000000000000000";
 
-type Target = "delegators" | "voters";
+type Target = "delegators" | "voters" | "sdfxs";
+
+export async function verifySdFxsRoot(sourcePath: string): Promise<void> {
+  const { merkleRoot } = JSON.parse(readFileSync(sourcePath, "utf8"));
+  if (
+    typeof merkleRoot !== "string" ||
+    !/^0x[0-9a-fA-F]{64}$/.test(merkleRoot) ||
+    merkleRoot.toLowerCase() === ZERO_ROOT
+  ) {
+    throw new Error(`Invalid sdFXS merkleRoot in ${sourcePath}`);
+  }
+  readSdFxsTree(sourcePath);
+
+  const client = await getClient(252);
+  if ((await client.getChainId()) !== 252) {
+    throw new Error("sdFXS publication requires Fraxtal (chain 252)");
+  }
+  const blockNumber = await client.getBlockNumber();
+  const onchain = await client.readContract({
+    address: SDFXS_UNIVERSAL_MERKLE,
+    abi: URD_ABI,
+    functionName: "root",
+    blockNumber,
+  });
+  console.log(`sdFXS distributor=${SDFXS_UNIVERSAL_MERKLE} block=${blockNumber} root=${onchain}`);
+
+  // A matured pending root still cannot verify claims until it is accepted.
+  if (onchain.toLowerCase() !== merkleRoot.toLowerCase()) {
+    throw new Error(`sdFXS publish blocked: source ${merkleRoot} is not the active root at block ${blockNumber}`);
+  }
+}
 
 interface FileSpec {
   path: string;
@@ -208,11 +240,11 @@ async function main() {
 
   if (!target || !periodStr) {
     console.error(
-      "Usage: verifyOnchainRoot --target <delegators|voters> --period <timestamp>",
+      "Usage: verifyOnchainRoot --target <delegators|voters|sdfxs> --period <timestamp>",
     );
     process.exit(2);
   }
-  if (!["delegators", "voters"].includes(target)) {
+  if (!["delegators", "voters", "sdfxs"].includes(target)) {
     console.error(`Unknown target: ${target}`);
     process.exit(2);
   }
@@ -221,6 +253,12 @@ async function main() {
   if (!Number.isFinite(period) || period <= 0) {
     console.error(`Invalid period: ${periodStr}`);
     process.exit(2);
+  }
+
+  if (target === "sdfxs") {
+    await verifySdFxsRoot(path.join("bounties-reports", String(period), "sdTkns", "sdtkns_merkle_252.json"));
+    emitOutput("skip", "false");
+    return;
   }
 
   const files = collectFiles(target, period);

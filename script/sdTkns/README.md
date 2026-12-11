@@ -20,7 +20,7 @@ Raw token rows can be added under `bounties-reports/{timestamp}/raw/{protocol}/`
 ## Key Files
 
 - `generateMerkle.ts` - legacy sdToken merkle generator. It reads protocol CSVs, applies Snapshot vote weights and delegation rules, carries unclaimed balances, writes `merkle.json`, `delegationsAPRs.json`, and `log.json`, and prepares root update calldata.
-- `generateUniversalMerkleFrax.ts` - cumulative Fraxtal sdFXS merkle generator. Outputs `bounties-reports/{timestamp}/sdTkns/sdtkns_merkle_252.json` and may refresh `latest/sdTkns/sdtkns_merkle_252.json` locally.
+- `generateUniversalMerkleFrax.ts` - cumulative Fraxtal sdFXS merkle generator. Requires reviewed historical inputs, preserves the active baseline and reserve, and writes only the dated tree and evidence. It never writes `latest`.
 - `generateUniversalMerkleSpectra.ts` - cumulative Base sdSpectra merkle generator. Reads Spectra repartition output and writes `bounties-reports/{timestamp}/sdTkns/sdtkns_merkle_8453.json` plus `bounties-reports/{timestamp}/spectra/merkle_data.json`.
 - `claims/` - claim fetchers for Votemarket, Votemarket v2, and Spectra.
 
@@ -48,8 +48,8 @@ Le bulletin ne contient ni la liste des contributeurs ni le bloc de lecture de c
 # Legacy sdToken merkle
 pnpm sd-merkle
 
-# Universal sdFXS merkle
-pnpm sd-merkle:frax
+# Universal sdFXS merkle (review and fund these manifests first)
+pnpm sd-merkle:frax --input path/to/period.json
 
 # Spectra report, repartition, and universal sdSpectra merkle
 pnpm spectra-report
@@ -61,11 +61,21 @@ make -f automation/reports.mk run-weekly-curve
 make -f automation/reports.mk run-weekly-fxn
 ```
 
-Most scripts accept the current Thursday 00:00 UTC epoch by default. Universal generators also accept `--timestamp`:
+Most scripts accept the current Thursday 00:00 UTC epoch by default. sdFXS has no date default; sdSpectra accepts `--timestamp`:
 
 ```bash
 pnpm tsx script/sdTkns/generateUniversalMerkleSpectra.ts --timestamp 1771459200
 ```
+
+### sdFXS catches up original periods separately
+
+The [catch-up ledger](../../docs/sdfxs-catchup/README.md) distinguishes historical claim opportunities from received funds. Do not feed its FXS estimates to a tree as sdFXS rewards.
+
+Each JSON manifest supplies `period`, `proposalId`, `snapshotBlock` (Ethereum), `delegationBlock` (Ethereum at proposal creation), `fraxtalSnapshotBlock`, `ethereumFromBlock`, `ethereumToBlock`, `fraxtalFromBlock`, `fraxtalToBlock`, `reserveBlock`, `baselineRoot`, and `rewards: [{ "gauge": "0x…", "amountWei": "…" }]`. Blocks and periods are positive integers; reward amounts are positive integer **sdFXS wei strings** assigned to gauges from reconciled conversion receipts. The Ethereum receipt range records provenance for review; it does not automatically price or convert FXS to sdFXS. The legacy USD CSV report remains diagnostic and is not an allocation input.
+
+Pass repeated `--input` arguments for multiple weeks. Their baseline root, reserve block and final funding block must match. The generator processes each original proposal independently, subtracts direct voters from delegation, checks the delegation cache against registry history, and merges the active cumulative tree only once. It refuses historical auto-voter ballots until a pinned reconstruction is implemented. Each funding range starts **after** the protected reserve block; overlapping incoming transfers are counted once across the batch. Missing archives, uncovered delegations, a decreased entitlement, or insufficient funding abort before writing. Integer division dust stays undistributed and is recorded.
+
+The dated output uses the last input period and cannot overwrite an existing file. It records inputs, funding, transfer identities and block hashes in `sdtkns_merkle_252.evidence.json`. It does not refresh APRs or generate root-setting calldata. The workflow requires `period` and `sdfxs_input` for a single-period generation; multi-period batches use the CLI. Publishing requires `period` and verifies every leaf and proof against the **active**, accepted Fraxtal root. Root activation and publication require separate approval; generation never performs either. Refresh the state pins and rerun the funding checks before requesting a production root update.
 
 ## Outputs
 

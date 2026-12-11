@@ -12,11 +12,11 @@ setup: setup-node
 
 run-report: setup install-deps
 	@echo "Generating sdFXS report..."
-	@$(PNPM) tsx script/reports/generateReportFrax.ts
+	@$(PNPM) tsx script/reports/generateReportFrax.ts --input "$${SDFXS_INPUT:?Set SDFXS_INPUT to a reviewed period JSON}"
 
-run-merkle: setup install-deps run-report
+run-merkle: setup install-deps
 	@echo "Running sdFXS universal merkle generation..."
-	@$(PNPM) tsx script/sdTkns/generateUniversalMerkleFrax.ts
+	@$(PNPM) tsx script/sdTkns/generateUniversalMerkleFrax.ts --input "$${SDFXS_INPUT:?Set SDFXS_INPUT to a reviewed period JSON}"
 
 commit-and-push:
 	@echo "Committing and pushing changes..."

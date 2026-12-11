@@ -33,6 +33,11 @@ import { MerkleData } from "../../interfaces/MerkleData";
 import { Distribution } from "../../interfaces/Distribution";
 import { createCombineDistribution } from "./merkle";
 import { generateMerkleTree } from "../../shared/merkle/generateMerkleTree";
+import { SdFxsInput } from "../../sdTkns/sdFxsSafety";
+import { getSdFxsVotingPower } from "../sdfxsVotingPower";
+import { allocateSdFxs } from "./sdFxsAllocation";
+import { getClient } from "../getClients";
+import { verifyAllSpacesAgainstRPC } from "../delegationRPCUtils";
 
 export interface SdTokensMerkleConfig {
   space: string;
@@ -44,6 +49,7 @@ export interface SdTokensMerkleConfig {
   }>;
   merkleContract: string;
   outputFileName: string;
+  historical?: SdFxsInput;
 }
 
 export interface SdTokensMerkleResult {
@@ -57,6 +63,8 @@ export interface SdTokensMerkleResult {
   // Weekly rewards earned by the delegation address, keyed by token, before
   // being split across delegators. Used to compute the delegation APR.
   delegationRewards: { [tokenAddress: string]: number };
+  inputTotal?: string;
+  dust?: string;
 }
 
 /**
@@ -69,12 +77,13 @@ export async function generateSdTokensMerkle(
   currentPeriodTimestamp: number
 ): Promise<SdTokensMerkleResult | null> {
   console.log(`Generating Universal Merkle for ${config.space} - Period: ${currentPeriodTimestamp}`);
-  
-  // Fetch proposal IDs
-  const now = moment.utc().unix();
-  const filter = "*Gauge vote.*$";
-  const proposalIdPerSpace = await fetchLastProposalsIds([config.space], now, filter);
-  const proposalId = proposalIdPerSpace[config.space];
+
+  const historical = config.historical;
+  if (config.space === SDFXS_SPACE && (!historical || historical.period !== currentPeriodTimestamp)) {
+    throw new Error("sdFXS generation requires an explicit historical proposal and pinned blocks");
+  }
+  const proposalId = historical?.proposalId ??
+    (await fetchLastProposalsIds([config.space], moment.utc().unix(), "*Gauge vote.*$"))[config.space];
   
   if (!proposalId) {
     console.error(`No proposal found for ${config.space}`);
@@ -84,7 +93,7 @@ export async function generateSdTokensMerkle(
   console.log(`Processing proposal: ${proposalId}`);
   
   // Extract CSV data for sdToken rewards
-  const csvResult = await extractCSV(currentPeriodTimestamp, config.space);
+  const csvResult = historical ? {} : await extractCSV(currentPeriodTimestamp, config.space);
   
   if (!csvResult) {
     console.log(`No ${config.sdTokenSymbol} rewards found for this period`);
@@ -105,6 +114,11 @@ export async function generateSdTokensMerkle(
   
   // Process voting data
   const proposal = await getProposal(proposalId);
+  if (historical && (proposal.id !== historical.proposalId || proposal.space.id !== config.space ||
+      Number(proposal.snapshot) !== historical.snapshotBlock || proposal.end > currentPeriodTimestamp ||
+      !proposal.title.startsWith("Gauge vote") || proposal.state !== "closed")) {
+    throw new Error("Historical proposal identity, snapshot block or closed period does not match");
+  }
   const allAddressesPerChoice = extractProposalChoices(proposal);
   const addressesPerChoice = getChoiceWhereExistsBribe(allAddressesPerChoice, csvResult);
   
@@ -121,6 +135,9 @@ export async function generateSdTokensMerkle(
         );
   
   voters = formatVotingPowerResult(voters, vps);
+  if (historical && voters.some(v => v.voter.toLowerCase() === AUTO_VOTER_DELEGATION_ADDRESS.toLowerCase())) {
+    throw new Error("Historical auto-voter reconstruction requires reviewed pinned end-block weights");
+  }
   voters = await addVotersFromAutoVoter(config.space, proposal, voters, allAddressesPerChoice, ballots);
   
   // Remove auto voter address
@@ -129,12 +146,21 @@ export async function generateSdTokensMerkle(
   );
   
   // Get delegators
+  if (historical) {
+    const client = await getClient(1);
+    const [block, next] = await Promise.all([
+      client.getBlock({ blockNumber: BigInt(historical.delegationBlock) }),
+      client.getBlock({ blockNumber: BigInt(historical.delegationBlock) + 1n }),
+    ]);
+    if (block.timestamp > BigInt(proposal.created) || next.timestamp <= BigInt(proposal.created)) {
+      throw new Error("Pinned delegation block does not bracket proposal creation");
+    }
+    await verifyAllSpacesAgainstRPC("1", DELEGATION_ADDRESS, block.number, SDFXS_SPACE);
+  }
   const delegators = await processAllDelegators(config.space, proposal.created, DELEGATION_ADDRESS);
-  const delegatorsVotingPower = await getDelegationVotingPower(
-    proposal,
-    delegators.concat([DELEGATION_ADDRESS]),
-    SPACE_TO_CHAIN_ID[config.space]
-  );
+  const delegatorsVotingPower = historical
+    ? await getSdFxsVotingPower(proposal, delegators.concat([DELEGATION_ADDRESS]), BigInt(historical.fraxtalSnapshotBlock))
+    : await getDelegationVotingPower(proposal, delegators.concat([DELEGATION_ADDRESS]), SPACE_TO_CHAIN_ID[config.space]);
   
   // Reduce delegator voting power for direct voters
   for (const delegatorAddress of Object.keys(delegatorsVotingPower)) {
@@ -154,6 +180,10 @@ export async function generateSdTokensMerkle(
     (acc, vp) => acc + vp,
     0.0
   );
+
+  if (historical) {
+    return allocateSdFxs(historical.rewards, proposal.choices, voters, delegatorsVotingPower);
+  }
   
   // Initialize user rewards
   const userRewards: { [userAddress: string]: { [tokenAddress: string]: number } } = {};
@@ -330,7 +360,6 @@ export async function generateSdTokensMerkle(
     }
   }
   
-  // Load previous merkle data, scanning back up to 12 weeks to handle skipped periods
   const { data: previousMerkleData, foundAt } = findPreviousMerkle(currentPeriodTimestamp, config.outputFileName);
   if (foundAt) {
     console.log(`Loaded previous Universal Merkle data for ${config.space} from ${foundAt}`);

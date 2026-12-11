@@ -23,6 +23,14 @@ on:
         required: false
         type: string
         default: ''
+      period:
+        description: 'Explicit report epoch (required for sdFXS)'
+        required: false
+        type: string
+      sdfxs_input:
+        description: 'Reviewed sdFXS historical input JSON path (required to generate)'
+        required: false
+        type: string
 
 env:
   NODE_OPTIONS: --use-openssl-ca
@@ -68,10 +76,15 @@ jobs:
           BOTS_ENVIO_GRAPHQL_URL_WORKER: ${{ secrets.BOTS_ENVIO_GRAPHQL_URL_WORKER }}
 
       # ── sdFXS merkle ──
-      - name: "sdFXS: report + merkle"
+      - name: "sdFXS: pinned merkle"
         if: inputs.token == 'sdfxs' && (inputs.step == 'merkle')
-        run: make -f automation/sdfxs/run.mk run-merkle CI_SETUP_DONE=1
+        run: |
+          test -n "$SDFXS_INPUT" && test -n "$PERIOD"
+          pnpm tsx -e 'const {readSdFxsInput}=require("./script/sdTkns/sdFxsSafety"); if(String(readSdFxsInput(process.env.SDFXS_INPUT).period)!==process.env.PERIOD) throw Error("sdFXS period mismatch")'
+          pnpm tsx script/sdTkns/generateUniversalMerkleFrax.ts --input "$SDFXS_INPUT"
         env:
+          SDFXS_INPUT: ${{ inputs.sdfxs_input }}
+          PERIOD: ${{ inputs.period }}
           EXPLORER_KEY: ${{ secrets.ETHERSCAN_TOKEN }}
           WEB3_ALCHEMY_API_KEY: ${{ secrets.WEB3_ALCHEMY_API_KEY }}
           ROUTEMESH_API_KEY: ${{ secrets.ROUTEMESH_API_KEY }}
@@ -86,9 +99,11 @@ jobs:
           PINNING_SERVICE_URL: ${{ vars.PINNING_SERVICE_URL }}
           PINNING_SERVICE_TOKEN: ${{ secrets.PINNING_SERVICE_TOKEN }}
           TOKEN: ${{ inputs.token }}
+          REQUESTED_PERIOD: ${{ inputs.period }}
         run: |
           WEEK=604800
-          PERIOD=$(( $(date +%s) / WEEK * WEEK ))
+          PERIOD=${REQUESTED_PERIOD:-$(( $(date +%s) / WEEK * WEEK ))}
+          [[ "$PERIOD" =~ ^[0-9]+$ ]] && (( PERIOD % WEEK == 0 ))
           case "$TOKEN" in
             spectra) CHAIN=8453 ;;
             sdfxs) CHAIN=252 ;;
@@ -110,10 +125,15 @@ jobs:
       - name: Calculate current period
         if: inputs.step == 'publish'
         id: period
+        env:
+          REQUESTED_PERIOD: ${{ inputs.period }}
+          TOKEN: ${{ inputs.token }}
         run: |
           WEEK=604800
           CURRENT_TIMESTAMP=$(date +%s)
-          CURRENT_PERIOD=$(( CURRENT_TIMESTAMP / WEEK * WEEK ))
+          if [[ "$TOKEN" == "sdfxs" ]]; then test -n "$REQUESTED_PERIOD"; fi
+          CURRENT_PERIOD=${REQUESTED_PERIOD:-$(( CURRENT_TIMESTAMP / WEEK * WEEK ))}
+          [[ "$CURRENT_PERIOD" =~ ^[0-9]+$ ]] && (( CURRENT_PERIOD % WEEK == 0 ))
           echo "current=$CURRENT_PERIOD" >> $GITHUB_OUTPUT
 
       - name: "sdSpectra: publish to sdTkns latest"
@@ -134,7 +154,10 @@ jobs:
         if: inputs.token == 'sdfxs' && (inputs.step == 'publish')
         env:
           PERIOD: ${{ steps.period.outputs.current }}
+          WEB3_ALCHEMY_API_KEY: ${{ secrets.WEB3_ALCHEMY_API_KEY }}
+          ROUTEMESH_API_KEY: ${{ secrets.ROUTEMESH_API_KEY }}
         run: |
+          pnpm tsx script/helpers/verifyOnchainRoot.ts --target sdfxs --period "$PERIOD"
           mkdir -p "bounties-reports/latest/sdTkns"
 
           if [ -f "bounties-reports/${PERIOD}/sdTkns/sdtkns_merkle_252.json" ]; then
@@ -170,9 +193,9 @@ jobs:
             for file in bounties-reports/${PERIOD}/sdTkns/sdtkns_merkle_*.json; do
               if [ -f "$file" ]; then
                 filename=$(basename "$file")
-                # Skip Base sdSpectra (8453) - handled by the spectra token publish step
-                if [[ "$filename" == "sdtkns_merkle_8453.json" ]]; then
-                  echo "Skipping $filename (Base sdSpectra - handled by spectra token publish)"
+                # Legacy root checks do not cover these universal trees.
+                if [[ "$filename" == "sdtkns_merkle_8453.json" || "$filename" == "sdtkns_merkle_252.json" ]]; then
+                  echo "Skipping $filename (handled by its token publish step)"
                   continue
                 fi
                 cp "$file" "bounties-reports/latest/sdTkns/${filename}"
