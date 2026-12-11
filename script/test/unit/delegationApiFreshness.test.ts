@@ -7,7 +7,7 @@ import {
 } from "../../utils/delegationAPIUtils";
 
 vi.mock("axios", () => ({
-  default: { post: vi.fn(), isAxiosError: () => false },
+  default: { get: vi.fn(), isAxiosError: () => false },
 }));
 vi.mock("../../utils/getClients", () => ({ getClient: vi.fn() }));
 vi.mock("../../utils/cacheUtils", () => ({
@@ -18,28 +18,26 @@ vi.mock("../../utils/cacheUtils", () => ({
 const PERIOD = 1794441600;
 const INDEXED = 26247263n;
 const FINALIZED = 26399808n;
-const events = [{
-  id: "old-event-1",
+const event = {
+  id: "1-26239879-12",
   space: "sdcrv.eth",
   delegator: "0x1111111111111111111111111111111111111111",
   delegate: "0x2222222222222222222222222222222222222222",
   event: "Set",
-  timestamp: "1792572527",
-  block: "26239879",
-}];
+};
+// The hub serves numbers; the rest of the pipeline reads strings.
+const hubEvents = [{ ...event, timestamp: 1792572527, block: 26239879 }];
+const events = [{ ...event, timestamp: "1792572527", block: "26239879" }];
 
 const response = (indexed = INDEXED) => ({
-  data: { data: {
-    DelegationEvent: events,
-    chain_metadata: [{ chain_id: 1, latest_processed_block: Number(indexed) }],
-  } },
+  data: { chainId: 1, indexedBlock: Number(indexed), events: hubEvents },
 });
 
 beforeEach(() => {
   clearAPICache();
   vi.spyOn(console, "log").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
-  vi.mocked(axios.post).mockResolvedValue(response());
+  vi.mocked(axios.get).mockResolvedValue(response());
   vi.mocked(getClient).mockResolvedValue({
     getBlock: async ({ blockTag }: { blockTag?: string }) => blockTag
       ? { number: FINALIZED, timestamp: 1794480000n }
@@ -63,7 +61,7 @@ describe("Snapshot delegation source coverage", () => {
   });
 
   it("does not mistake a quiet event history for a stale indexer", async () => {
-    vi.mocked(axios.post).mockResolvedValue(response(FINALIZED));
+    vi.mocked(axios.get).mockResolvedValue(response(FINALIZED));
     await expect(fetchAllDelegationEventsFromGraphQL(1794480012))
       .resolves.toEqual(events);
   });
@@ -75,10 +73,16 @@ describe("Snapshot delegation source coverage", () => {
   });
 
   it("rejects responses without an indexing watermark", async () => {
-    vi.mocked(axios.post).mockResolvedValue({
-      data: { data: { DelegationEvent: events } },
+    vi.mocked(axios.get).mockResolvedValue({
+      data: { chainId: 1, events: hubEvents },
     });
     await expect(fetchAllDelegationEventsFromGraphQL(PERIOD))
       .rejects.toThrow(/metadata|watermark/i);
+  });
+
+  it("rejects a hub error body, which has no events", async () => {
+    vi.mocked(axios.get).mockResolvedValue({ data: { message: "Ledger indexer unavailable" } });
+    await expect(fetchAllDelegationEventsFromGraphQL(PERIOD))
+      .rejects.toThrow(/events/i);
   });
 });
