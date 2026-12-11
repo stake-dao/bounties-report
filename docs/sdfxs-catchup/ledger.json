@@ -14,6 +14,8 @@
   },
   "sources": {
     "bountiesReport": "9eda56a571bc24108a033d719bc55278cc0f8a4b",
+    "reconciliationSource": "e1279db9a825b98b1f7f5db9681c068fe8b6e63b",
+    "reconciliationEvidence": "reconciliation.json",
     "publicationWorktreeBase": "e4e68e42b7e7e265c8566cf079df3710482fdbcb",
     "publicationPatchSha256": "577c2fe3dd94d9e526bf6c42096a0a5fcc9bd5d617666d5b19d286cb79bd0eca",
     "automationGuard": "d584221347d9d80b9e6ad6f969745d8c33cad9a9",
@@ -26,6 +28,7 @@
     "amounts": "Decimal integer wei strings, 18 decimals. claimable is the view getter; claimEthCall is simulated claim(uint256) from the locker, without overrides or a sent transaction. Historical simulations do not establish production keeper authority.",
     "periods": "Thursday incentive weeks mapped to the original fortnightly Snapshot title. Original ballots and registry delegation at proposal creation are retained below.",
     "historicalTotals": "Do not sum historical snapshots as claimable arrears. V1 claims only the current week; unspent funds roll into later campaign budgets. December 10 is partial at the asOf pin.",
+    "sequentialCompensation": "reconciliation.json models October 15 through December 3 weekly claims with adjusted subsequent budgets: 790627746432843553723 FXS wei, quoted as 1393990281532991877055 sdFXS wei at historical pool states. These are unapproved policy estimates, not receipts or available funding.",
     "scope": "Configured Frax V1 markets on Ethereum, Arbitrum, Base and Optimism. No Frax V2 market is configured in the inspected source; unknown external/unconfigured markets remain unresolved."
   },
   "baseline": {
@@ -657,7 +660,9 @@
       }
     ],
     "knownOutstandingWei": "2463510173561085167113",
-    "unreconciledReservedDifferenceWei": "1056301821506550993350"
+    "reservedDifferenceWei": "1056301821506550993350",
+    "olderVoterLiabilitiesWei": "1056301819325980556116",
+    "netRoundingWei": "2180570437234"
   },
   "campaigns": {
     "ethereum": {
@@ -5961,6 +5966,7 @@
         },
         "fxs": "80463826366770269553"
       },
+      "provenance": "July 9, 2026 campaign 67: 77104459418707284915 wei; August 21, 2025 campaign 48: 3000000000000006224 wei; March 13, 2025 campaign 49: 359366948062975202 wei; unattributed residue: 3212 wei. Full transaction reconciliation is in reconciliation.json. Corrective allocations still need historical scoring and netting of prior legacy awards.",
       "allocation": null
     },
     "recipient": {
@@ -6634,11 +6640,12 @@
     "method": "Enumerate SetDelegate logs for both delegation targets from registry creation, then read delegation(user,space) for all candidates at each pinned proposal creation block. Compare the complete resulting set to the cached set, when covered."
   },
   "unresolved": [
-    "Destination/source ownership of the pre-existing 80463826366770269553 FXS Botmarket balance.",
-    "1056301821506550993350 sdFXS difference between balance and recomputed tree liabilities remains reserved.",
-    "Policy and new funding for expired historical opportunities; no sum of counterfactual claims is an entitlement.",
+    "Corrective per-wallet allocation of the three older Botmarket reward pools, including netting March 2025 legacy awards; no owner is assigned to its 3212 wei residue.",
+    "Review restoration of August 2025 cumulative allocations and April 23, April 30 and June 4, 2026 funded missing trees. Their 1056301819325980556116 sdFXS wei and 2180570437234 wei rounding residue remain reserved; no reserve-gate exception is approved.",
+    "Choose and fund a compensation policy for closed weeks. The sequential estimate is not an entitlement or approval, and its historical sdFXS quotes differ from an FXS-denominated settlement.",
     "Per-recipient historical scoring and conversion attribution remain unapproved; no production manifests/trees generated.",
     "December proposal registry data is independently reconstructed, but the repository cache requires refresh before generation.",
+    "AllMight V2 is an updater with zero timelock at Fraxtal block 45097714, but the full operator/Guard execution route and execution approval are not established by this ledger.",
     "Other unconfigured incentive markets cannot be excluded by the configured-market inventory."
   ]
 }
