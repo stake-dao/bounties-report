@@ -33,7 +33,8 @@ const LOG_CHUNK_SIZE = 50_000n;
 export async function verifyAllSpacesAgainstRPC(
   chainId: string,
   delegationAddress: string,
-  blockNumber?: bigint
+  blockNumber?: bigint,
+  onlySpace?: string
 ): Promise<void> {
   const creationBlock = CREATION_BLOCKS[chainId];
   if (creationBlock === undefined) throw new Error(`Unsupported delegation chain ${chainId}`);
@@ -44,8 +45,9 @@ export async function verifyAllSpacesAgainstRPC(
   );
   const target = getAddress(delegationAddress);
   const spaces = Object.entries(SPACE_TO_CHAIN_ID)
-    .filter(([, id]) => id === chainId)
+    .filter(([space, id]) => id === chainId && (!onlySpace || space === onlySpace))
     .map(([space]) => space);
+  if (!spaces.length) throw new Error(`Unsupported delegation space ${onlySpace}`);
   const candidatesBySpace = new Map(
     spaces.map((space) => [stringToHex(space, { size: 32 }), new Set<string>()])
   );
@@ -58,10 +60,12 @@ export async function verifyAllSpacesAgainstRPC(
   // the independent full-history check practical without flooding providers.
   const limit = pLimit(4);
   const scans: Promise<void>[] = [];
-  for (let from = BigInt(creationBlock); from <= block.number; from += LOG_CHUNK_SIZE) {
+  // Historical sdFXS uses archive RPCs that cap log windows at 10,000 blocks.
+  const chunkSize = onlySpace ? 10_000n : LOG_CHUNK_SIZE;
+  for (let from = BigInt(creationBlock); from <= block.number; from += chunkSize) {
     const fromBlock = from;
-    const toBlock = from + LOG_CHUNK_SIZE - 1n < block.number
-      ? from + LOG_CHUNK_SIZE - 1n
+    const toBlock = from + chunkSize - 1n < block.number
+      ? from + chunkSize - 1n
       : block.number;
     scans.push(limit(async () => {
       const logs = await client.getLogs({

@@ -111,6 +111,13 @@ Current workflow entry points are:
 - `Compute APR` - recomputes latest vlCVX APR files.
 - `System: Index Delegators` - refreshes delegation caches.
 
+The sdFXS merkle step writes only the dated Fraxtal tree. Run its deterministic
+verification and activate the root before dispatching `token=sdfxs, step=publish`.
+Publication requires that tree's root to equal the distributor's active `root()`
+on chain 252; a matching pending root, even after its timelock, is insufficient.
+The legacy publish step excludes sdFXS and cannot bypass this check. This gate
+does not deploy custody, grant updater permissions or activate a root.
+
 ### IPFS evidence pins
 
 Every merkle step pins the files a verifier needs to IPFS through `script/helpers/pinToIpfs.ts`, one Pinata pin per file with a CIDv0, so they stay readable while `raw.githubusercontent.com` is down. Each pin carries the keyvalues `repo`, `pipeline`, `period`, `path` (repo-relative) and `sha256`, so a reader lists `GET https://api.pinata.cloud/v3/files/public?keyvalues[pipeline]=sdtokens&keyvalues[period]=<timestamp>&limit=50` without GitHub, fetches `<gateway>/ipfs/<cid>` and checks the hash. The same map lands in `bounties-reports/{timestamp}/ipfs/{pipeline}.json` (one file per pipeline, so concurrent runs never conflict) together with `ipfsHash`, the bytes32 a URD `submitRoot(root, ipfsHash)` slot takes (the CIDv0 minus its `0x1220` prefix). Pinned sets: sdtokens (tree, distribution, `log.json`, curve/fxn CSVs and attributions, the two `merkle_updates` entries), vlCVX voters (`vlcvx_merkle*.json`), vlCVX delegators (`merkle_data_delegators.json`), the sdSpectra and sdFXS trees. The step needs the `PINATA_JWT` secret (legacy scope `pinFileToIPFS`) and skips with a warning when it is unset. A map entry is only valid while it equals the committed bytes of its path: `IPFS: evidence index` also runs on every push touching a pinned file, re-pins drifted entries from the checkout (`pinToIpfs.ts --heal`, one `::warning::` per re-pin) and fails if any remain (`--check`); `--pipeline` refuses a checkout behind `origin/main` (`PIN_ALLOW_STALE=1` overrides), which is how the 1788393600 sdtokens map came to carry pre-freeze bytes on 2026-09-09.

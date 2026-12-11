@@ -65,6 +65,15 @@ describe("Snapshot delegation RPC verification", () => {
     await expect(verifyAllSpacesAgainstRPC("1", DELEGATION_ADDRESS, BLOCK)).resolves.toBeUndefined();
   });
 
+  it("verifies one historical space without requiring unrelated caches", async () => {
+    vi.mocked(processAllDelegators).mockImplementation(async space => {
+      if (space !== "sdcrv.eth") throw new Error("Unrelated cache unavailable");
+      return [A, B];
+    });
+    await expect(verifyAllSpacesAgainstRPC("1", DELEGATION_ADDRESS, BLOCK, "sdcrv.eth")).resolves.toBeUndefined();
+    await expect(verifyAllSpacesAgainstRPC("1", DELEGATION_ADDRESS, BLOCK, "unknown.eth")).rejects.toThrow("Unsupported delegation space");
+  });
+
   it("uses one finalized block and excludes later events by default", async () => {
     vi.mocked(processAllDelegators).mockImplementation(async (space, timestamp) =>
       space === "sdcrv.eth" && timestamp === Number(TIMESTAMP + 12n) ? [A, C] : []
