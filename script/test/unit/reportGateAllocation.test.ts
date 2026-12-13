@@ -57,6 +57,41 @@ describe("Report allocation gates", () => {
     expect((await checkSdAttribution(PERIOD, client as any, ["curve"])).ok).toBe(true);
   });
 
+  it("keeps two Fraxtal gauges with the same truncated name separate, even if a report drops one", async () => {
+    const period = 604800;
+    const direct = "0x48100238c4a3cf44cfbf6c7693ed5c216881face";
+    const root = "0xe1bdb9973080741e864eb2483abcc86925f97356";
+    const child = "0x7506a3e213c362b9e21895c2bd930df454d46573";
+    const token = "0x04acaf8d2865c0714f79da09645c13fd2888977f";
+    const roots = { curve: new Map([[root, child]]) };
+    const dir = `bounties-reports/${period}`;
+    const name = "fraxtal-frxUSD+FXB202…";
+    files.set(`weekly-bounties/${period}/votemarket/claimed_bounties.json`, "{}");
+    files.set(`weekly-bounties/${period}/votemarket-v2/claimed_bounties.json`, JSON.stringify({ curve: [
+      { gauge: direct, rewardToken: token, amount: parseUnits("3", 18).toString() },
+      { gauge: root, rewardToken: token, amount: parseUnits("1", 18).toString() },
+    ] }));
+    files.set(`${dir}/cvx.csv`, `Gauge Name;Gauge Address\n${name};${direct}\n${name};${root}`);
+    files.set(`${dir}/curve-attribution.json`, JSON.stringify({
+      protocol: "curve", period, totals: { sdInTotal: 8 }, perToken: { [token]: { sd: 8 } },
+      txs: [{ tx: `0x${"a".repeat(64)}`, sdIn: 8, tokenSd: { [token]: 8 } }],
+    }));
+    const header = readFileSync(CSV, "utf8").split("\n")[0];
+    const verify = async (rows: string[]) => {
+      files.set(`${dir}/curve.csv`, [header, ...rows].join("\n"));
+      const amounts = await runR2(period, ["curve"], client as any, undefined, undefined, roots);
+      const weights = runR4(period, ["curve"], undefined, undefined, roots);
+      return [amounts.ok, weights.ok];
+    };
+    const rows = [`${name};${direct};WFRAX;${token};3;6;75`, `${name};${child};WFRAX;${token};1;2;25`];
+    expect(await verify(rows)).toEqual([true, true]);
+    expect(await verify(rows.reverse())).toEqual([true, true]);
+    expect(await verify([`${name};${direct};WFRAX;${token};3;2;25`, `${name};${child};WFRAX;${token};1;6;75`])).toEqual([true, false]);
+    files.set(`${dir}/curve.csv`, `${header}\n${name};${child};WFRAX;${token};4;8;100`);
+    expect((await runR2(period, ["curve"], client as any, undefined, undefined, roots)).ok).toBe(false);
+    expect((await runR2(period, ["curve"], client as any)).ok).toBe(false);
+  });
+
   it("rejects changed source amounts even when gauge/token keys remain", async () => {
     changeRows((rows) => { rows[1][5] = "0.000000"; rows[1][4] = "0.000000"; });
     expect((await runR2(PERIOD, ["curve"], client as any)).ok).toBe(false);
