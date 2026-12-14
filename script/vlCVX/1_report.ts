@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import dotenv from "dotenv";
-import { getTokenInfo, getGaugesInfos } from "../utils/reportUtils";
+import { escapeCSV, getTokenInfo, getGaugesInfos } from "../utils/reportUtils";
 import { VotemarketBounty, VotemarketV2Bounty } from "../utils/types";
 import { getClient } from "../utils/constants";
 
@@ -216,9 +216,15 @@ function writeReportToCSV(rows: { curveRows: CSVRow[], fxnRows: CSVRow[] }) {
   const createCSVContent = (dataRows: CSVRow[]) => [
     "ChainId;Gauge Name;Gauge Address;Reward Token;Reward Address;Reward Amount;",
     ...dataRows.map(
-      (row) =>
-        `${row.chainId};${row.gaugeName};${row.gaugeAddress};${row.rewardToken};${row.rewardAddress};` +
-        `${row.rewardAmount};`
+      (row) => [
+        row.chainId.toString(),
+        row.gaugeName,
+        row.gaugeAddress,
+        row.rewardToken,
+        row.rewardAddress,
+        row.rewardAmount,
+        "",
+      ].map(escapeCSV).join(";")
     ),
   ].join("\n");
 

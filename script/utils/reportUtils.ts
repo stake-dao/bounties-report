@@ -704,7 +704,7 @@ export function addGaugeNamesToBounties(
  * Escapes CSV fields.
  */
 export function escapeCSV(field: string): string {
-  if (field.includes(";") || field.includes('"') || field.includes("\n")) {
+  if (/[;"\r\n]/.test(field)) {
     return `"${field.replace(/"/g, '""')}"`;
   }
   return field;
