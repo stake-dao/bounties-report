@@ -7,7 +7,6 @@ import {
   SDBAL_SPACE,
   SDCAKE_SPACE,
   SDCRV_SPACE,
-  SDFXS_SPACE,
   SPACE_TO_CHAIN_ID,
   SPACE_TO_NETWORK,
   SPACES_IMAGE,
@@ -87,7 +86,6 @@ export async function getLegacyRewardVoters(
  * @param space - Snapshot space (e.g., 'sdcrv.eth')
  * @param lastMerkles - Previous merkle trees for unclaimed rewards carry-over
  * @param csvResult - Distribution amounts per gauge from CSV
- * @param sdFXSWorkingData - Working supply data for sdFXS APR calculation
  * @param sdCakeWorkingData - Working supply data for sdCAKE APR calculation
  * @param additionalDelegatorRewards - Extra rewards for delegators
  * @param overrideTokenAddress - Optional: distribute a different token (for raw tokens)
@@ -98,7 +96,6 @@ export const createMultiMerkle = async (
   space: string,
   lastMerkles: any,
   csvResult: any,
-  sdFXSWorkingData: any,
   sdCakeWorkingData: any,
   additionalDelegatorRewards: Record<string, number> = {},
   overrideTokenAddress?: string,
@@ -476,19 +473,13 @@ export const createMultiMerkle = async (
   if (aprs.length > 0) {
     const sumRewards = aprs.reduce((acc, aprData) => acc + aprData.amount, 0);
 
-    if (space == SDFXS_SPACE) {
-      apr = (sumRewards / sdFXSWorkingData.total_vp) * 52 * 100;
-    } else if (space === SDCAKE_SPACE) {
+    if (space === SDCAKE_SPACE) {
       apr = (sumRewards / sdCakeWorkingData.total_vp) * 26 * 100;
     } else {
       const vpAverage =
         aprs.reduce((acc, aprData) => acc + aprData.vp, 0) / aprs.length;
       apr = (sumRewards / vpAverage) * 52 * 100;
     }
-  }
-
-  if (space === SDFXS_SPACE) {
-    apr *= 4;
   }
 
   return {

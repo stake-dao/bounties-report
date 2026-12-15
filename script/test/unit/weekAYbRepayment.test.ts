@@ -78,7 +78,6 @@ describe("week-A YB repayment", () => {
       SDCRV_SPACE,
       [],
       { [GAUGE_B]: 50 },
-      { total_vp: 1 },
       { total_vp: 1 }
     );
 
@@ -98,7 +97,6 @@ describe("week-A YB repayment", () => {
       SDCRV_SPACE,
       [],
       { [GAUGE_B]: 50 },
-      { total_vp: 1 },
       { total_vp: 1 }
     );
 

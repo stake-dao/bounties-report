@@ -89,7 +89,7 @@ describe("createMultiMerkle zero-vp gauge fallback", () => {
     await expect(createMultiMerkle(
       ["0xproposal"], SDCRV_SPACE, [],
       { [GAUGE_B]: 50, [root]: 2399.160770 },
-      { total_vp: 1 }, { total_vp: 1 },
+      { total_vp: 1 },
     )).rejects.toThrow(`Paid gauges missing from proposal choices: ${root}`);
   });
 
@@ -99,7 +99,6 @@ describe("createMultiMerkle zero-vp gauge fallback", () => {
       SDCRV_SPACE,
       [],
       { [GAUGE_A]: 100, [GAUGE_B]: 50 },
-      { total_vp: 1 },
       { total_vp: 1 }
     );
 
@@ -119,7 +118,6 @@ describe("createMultiMerkle zero-vp gauge fallback", () => {
       SDCRV_SPACE,
       [],
       { [GAUGE_B]: 50, [GAUGE_C]: 30 },
-      { total_vp: 1 },
       { total_vp: 1 }
     );
 
@@ -138,7 +136,6 @@ describe("createMultiMerkle zero-vp gauge fallback", () => {
       SDCRV_SPACE,
       [{ address: SD_CRV, merkle: {} }],
       { [GAUGE_B]: 50 },
-      { total_vp: 1 },
       { total_vp: 1 },
       {},
       undefined,

@@ -1,7 +1,6 @@
 import axios from "axios";
 import * as dotenv from "dotenv";
 import { fetchLastProposalsIds } from "../utils/snapshot";
-import { fetchGlobalTotalVp } from "../utils/envioClient";
 import {
   NETWORK_TO_MERKLE,
   NETWORK_TO_STASH,
@@ -71,7 +70,7 @@ export function buildTransactionLog(
   };
 }
 
-const main = async () => {
+export const main = async () => {
   const now = moment.utc().unix();
   const filter: string = "*Gauge vote.*$";
   const currentPeriodTimestamp = Math.floor(now / WEEK) * WEEK;
@@ -120,7 +119,6 @@ const main = async () => {
     lastMerkles,
     proposalIdPerSpace,
     { data: delegationAPRsFromGithub },
-    sdFXSTotalVp,
     { data: sdCakeWorkingData },
   ] = await Promise.all([
     resolveLastMerkles(),
@@ -128,13 +126,10 @@ const main = async () => {
     axios.get(
       "https://raw.githubusercontent.com/stake-dao/bounties-report/main/bounties-reports/latest/delegationsAPRs.json"
     ),
-    fetchGlobalTotalVp("sdfxs"),
     axios.get(
       "https://raw.githubusercontent.com/stake-dao/api/refs/heads/main/api/lockers/sdcake-working-supply.json"
     ),
   ]);
-
-  const sdFXSWorkingData = { total_vp: sdFXSTotalVp };
 
   // Check if local delegationsAPRs.json exists for current period (e.g., written by Spectra)
   // If so, use it to preserve APRs from other scripts that ran before
@@ -216,7 +211,6 @@ const main = async () => {
       space,
       lastMerkles,
       csvResult,
-      sdFXSWorkingData,
       sdCakeWorkingData,
       {}
     );
@@ -303,7 +297,6 @@ const main = async () => {
         space,
         lastMerkles,
         distributions,
-        sdFXSWorkingData,
         sdCakeWorkingData,
         {},
         token // Override token address to use raw token instead of sdToken
