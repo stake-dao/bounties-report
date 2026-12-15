@@ -21,28 +21,21 @@ jobs:
 
       - name: Checkout repository
         uses: actions/checkout@v4
-        env:
-          GIT_ACCESS_TOKEN: ${{ secrets.GIT_ACCESS_TOKEN }}
-
-      - name: Configure git and pull latest changes
-        run: |
-          git config --global user.name 'github-actions[bot]'
-          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git pull origin main --rebase
-
-      - name: Setup Python
-        uses: actions/setup-python@v5
         with:
-          python-version: "3.10.13"
+          fetch-depth: 0
 
-      - name: Run vlCVX indexer
-        run: make -f automation/indexer.mk get-delegators
+      - name: Setup environment
+        uses: ./.github/actions/setup-environment
+
+      - name: Index delegations and verify Ethereum against RPC
+        run: make -f automation/indexer.mk get-delegators CI_SETUP_DONE=1
         env:
           EXPLORER_KEY: ${{ secrets.ETHERSCAN_TOKEN }}
           WEB3_ALCHEMY_API_KEY: ${{ secrets.WEB3_ALCHEMY_API_KEY }}
           ROUTEMESH_API_KEY: ${{ secrets.ROUTEMESH_API_KEY }}
 
       - name: Commit and push changes
+        if: github.ref == 'refs/heads/main'
         run: make -f automation/indexer.mk commit-and-push
 
       - name: Clean up
