@@ -80,7 +80,7 @@ describe("sdCRV reward voter expansion", () => {
       return { data: { result: { scores: [{ [bot.voter]: 100, [direct]: 18, [other]: 15 }] } } };
     });
     const { merkle } = await createMultiMerkle(
-      [proposal.id], SDCRV_SPACE, [], { [gaugeA]: 78, [gaugeB]: 30 }, {}, {},
+      [proposal.id], SDCRV_SPACE, [], { [gaugeA]: 78, [gaugeB]: 30 }, {},
     );
     expect(mocks.hub.mock.calls.filter(([, query]) => query.includes("query SdCrvVotes"))).toHaveLength(1);
     // On A, split 60:18. On B, the independent voter gets all 30:
