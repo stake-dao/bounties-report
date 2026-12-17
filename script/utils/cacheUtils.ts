@@ -106,7 +106,7 @@ export async function checkDelegationPair(chainId: string, requiredTimestamp: nu
   const checkpoints = await Promise.all(DELEGATION_TARGETS.map(async address => {
     const file = getDelegationsFilePath(chainId, address);
     const rows = await readParquetFile(file);
-    const last = rows.at(-1);
+    const last = rows[rows.length - 1];
     const block = Number(last?.blockNumber);
     const timestamp = Number(last?.timestamp);
     if (last?.event !== "EndBlock" || rows.filter(row => row.event === "EndBlock").length !== 1 ||
