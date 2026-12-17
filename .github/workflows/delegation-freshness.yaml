@@ -24,7 +24,9 @@ jobs:
       - uses: ./.github/actions/setup-environment
       - name: Require today's published Stake DAO and AutoVoter checkpoints
         # 04:00 Paris is 02:00 or 03:00 UTC. Allow for finality and delayed Actions starts.
-        run: pnpm tsx script/indexer/delegators.ts "${{ matrix.chain }}" --check-since "$(date -u -d 'today 01:00' +%s)"
+        env:
+          CHAIN_ID: ${{ matrix.chain }}
+        run: pnpm tsx script/indexer/delegators.ts "$CHAIN_ID" --check-since "$(date -u -d 'today 01:00' +%s)"
       - if: failure() && github.ref == 'refs/heads/main'
         uses: ./.github/actions/notify-failure
         with:
