@@ -3,7 +3,6 @@ import { getAddress, parseAbi, parseAbiItem, stringToHex } from "viem";
 import {
   DELEGATE_REGISTRY,
   DELEGATE_REGISTRY_CREATION_BLOCK_ETH,
-  DELEGATE_REGISTRY_CREATION_BLOCK_BSC,
   DELEGATE_REGISTRY_CREATION_BLOCK_BASE,
   SPACE_TO_CHAIN_ID,
 } from "./constants";
@@ -18,7 +17,6 @@ const SET_DELEGATE = parseAbiItem(
 );
 const CREATION_BLOCKS: Record<string, number> = {
   "1": DELEGATE_REGISTRY_CREATION_BLOCK_ETH,
-  "56": DELEGATE_REGISTRY_CREATION_BLOCK_BSC,
   "8453": DELEGATE_REGISTRY_CREATION_BLOCK_BASE,
 };
 const LOG_CHUNK_SIZE = 50_000n;
@@ -42,6 +40,9 @@ export async function verifyAllSpacesAgainstRPC(
   const block = await client.getBlock(
     blockNumber === undefined ? { blockTag: "finalized" } : { blockNumber }
   );
+  if (blockNumber !== undefined && block.number !== blockNumber) {
+    throw new Error(`RPC returned block ${block.number} instead of ${blockNumber}`);
+  }
   const target = getAddress(delegationAddress);
   const spaces = Object.entries(SPACE_TO_CHAIN_ID)
     .filter(([, id]) => id === chainId)

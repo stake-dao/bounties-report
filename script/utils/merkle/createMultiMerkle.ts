@@ -7,6 +7,7 @@ import {
   SDBAL_SPACE,
   SDCAKE_SPACE,
   SDCRV_SPACE,
+  SDFXN_SPACE,
   SPACE_TO_CHAIN_ID,
   SPACE_TO_NETWORK,
   SPACES_IMAGE,
@@ -31,7 +32,7 @@ import {
 import { Log, MerkleStat, type Proposal } from "../types";
 import MerkleTree from "merkletreejs";
 import keccak256 from "keccak256";
-import { processAllDelegators } from "../cacheUtils";
+import { checkDelegationPair, processAllDelegators } from "../cacheUtils";
 
 export interface MerkleGenerationOptions {
   readOnlyClaimCache?: boolean;
@@ -109,6 +110,9 @@ export const createMultiMerkle = async (
   for (const id of ids) {
     // Get the proposal to find the create timestamp
     const proposal = await getProposal(id);
+    if (space === SDCRV_SPACE || space === SDFXN_SPACE) {
+      await checkDelegationPair(SPACE_TO_CHAIN_ID[space], proposal.created);
+    }
 
     // Extract address per choice
     // The address will be only the strat of the address

@@ -3,14 +3,17 @@ import { stringToHex, zeroAddress } from "viem";
 import { getClient } from "../../utils/getClients";
 import { processAllDelegators } from "../../utils/cacheUtils";
 import {
+  AUTO_VOTER_DELEGATION_ADDRESS,
   DELEGATE_REGISTRY_CREATION_BLOCK_ETH,
   DELEGATION_ADDRESS,
 } from "../../utils/constants";
 import { verifyAllSpacesAgainstRPC } from "../../utils/delegationRPCUtils";
 
 vi.mock("../../utils/getClients", () => ({ getClient: vi.fn() }));
-vi.mock("../../utils/cacheUtils", () => ({
-  fetchAllDelegators: async () => {},
+vi.mock("../../utils/cacheUtils", async (original) => ({
+  ...await original<typeof import("../../utils/cacheUtils")>(),
+  fetchAllDelegators: vi.fn(async () => BLOCK),
+  checkDelegationPair: vi.fn(async () => ({ block: Number(BLOCK), timestamp: Number(TIMESTAMP) })),
   processAllDelegators: vi.fn(),
 }));
 
@@ -106,14 +109,23 @@ describe("Snapshot delegation RPC verification", () => {
       .rejects.toThrow("RPC unavailable");
   });
 
-  it("makes the indexer command fail on an RPC verification error", async () => {
-    vi.mocked(getClient).mockRejectedValue(new Error("RPC unavailable"));
-    const exitCode = process.exitCode;
-    try {
-      await import("../../indexer/delegators");
-      await vi.waitFor(() => expect(process.exitCode).toBe(1));
-    } finally {
-      process.exitCode = exitCode;
+  it("checks both targets at the scan block even after finality advances", async () => {
+    const { indexDelegators } = await import("../../indexer/delegators");
+    const client = rpcClient();
+    client.getLogs = async () => [];
+    vi.mocked(getClient).mockResolvedValue(client as any);
+    vi.mocked(processAllDelegators).mockClear().mockResolvedValue([]);
+    await indexDelegators("1");
+    for (const target of [DELEGATION_ADDRESS, AUTO_VOTER_DELEGATION_ADDRESS]) {
+      const calls = vi.mocked(processAllDelegators).mock.calls.filter(([, , address]) => address === target);
+      expect(new Set(calls.map(([space]) => space)).size).toBe(6);
+      expect(calls.every(([, ts]) => ts === Number(TIMESTAMP))).toBe(true);
     }
+  });
+
+  it("propagates an RPC verification error to the indexer", async () => {
+    const { indexDelegators } = await import("../../indexer/delegators");
+    vi.mocked(getClient).mockRejectedValue(new Error("RPC unavailable"));
+    await expect(indexDelegators("1")).rejects.toThrow("RPC unavailable");
   });
 });

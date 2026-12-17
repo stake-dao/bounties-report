@@ -1,52 +1,24 @@
-import {
-  AUTO_VOTER_DELEGATION_ADDRESS,
-  DELEGATION_ADDRESS,
-} from "../utils/constants";
-import { fetchAllDelegators } from "../utils/cacheUtils";
+import { checkDelegationPair, DELEGATION_TARGETS, fetchAllDelegators } from "../utils/cacheUtils";
 import { verifyAllSpacesAgainstRPC } from "../utils/delegationRPCUtils";
 
-/*
- * Index delegators for all spaces on Stake DAO delegation + Autovoter
- */
-const indexDelegators = async () => {
-  console.log("Fetching Stake DAO delegation logs for Ethereum...");
+export async function indexDelegators(chainId: string) {
+  const block = await fetchAllDelegators(chainId, DELEGATION_TARGETS);
+  if (chainId === "1") {
+    for (const target of DELEGATION_TARGETS) {
+      await verifyAllSpacesAgainstRPC(chainId, target, block);
+    }
+  }
+  const pair = await checkDelegationPair(chainId, Math.floor(Date.now() / 1000) - 7200);
+  if (BigInt(pair.block) !== block) throw new Error(`Expected checkpoint ${block}, found ${pair.block}`);
+}
 
-  // Ethereum
-  await fetchAllDelegators("1", [
-    DELEGATION_ADDRESS,
-    AUTO_VOTER_DELEGATION_ADDRESS,
-  ]);
-
-  // BSC
-  await fetchAllDelegators("56", [DELEGATION_ADDRESS]);
-
-  // Base
-  await fetchAllDelegators("8453", [DELEGATION_ADDRESS, AUTO_VOTER_DELEGATION_ADDRESS]);
-};
-
-/**
- * Cross-verify Ethereum parquet cache against the Snapshot registry at one
- * finalized RPC block. Errors and mismatches remain blocking.
- */
-const verifyDelegations = async () => {
-  console.log("\n" + "=".repeat(60));
-  console.log("Cross-verifying parquet cache against finalized RPC state...");
-  console.log("=".repeat(60));
-
-  // Preserve the existing gate's scope: Stake DAO delegation on Ethereum.
-  await verifyAllSpacesAgainstRPC("1", DELEGATION_ADDRESS);
-
-  console.log("\n" + "=".repeat(60));
-  console.log("✓ All verifications passed");
-  console.log("=".repeat(60));
-};
-
-const main = async () => {
-  await indexDelegators();
-  await verifyDelegations();
-};
-
-main().catch((error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
+if (require.main === module) {
+  const [chainId, action, since] = process.argv.slice(2);
+  const run = action === "--check-since"
+    ? checkDelegationPair(chainId, Number(since))
+    : indexDelegators(chainId);
+  run.catch(error => {
+    console.error(error);
+    process.exitCode = 1;
+  });
+}

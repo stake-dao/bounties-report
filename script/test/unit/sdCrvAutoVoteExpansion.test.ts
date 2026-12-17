@@ -13,7 +13,7 @@ vi.mock("../../utils/constants", async (original) => ({
 }));
 vi.mock("../../utils/chainUtils", () => ({ getBlockNumberByTimestamp: mocks.blockByTime }));
 vi.mock("../../utils/sdCrvAutoVoteArchive", () => ({ getSdCrvAutoVoteRegistrations: mocks.registrations }));
-vi.mock("../../utils/cacheUtils", () => ({ processAllDelegators: async () => [] }));
+vi.mock("../../utils/cacheUtils", () => ({ checkDelegationPair: vi.fn(), processAllDelegators: async () => [] }));
 
 const ts = 1780000000;
 const pooled = "0x" + "aa".repeat(20), direct = "0x" + "bb".repeat(20), zero = "0x" + "cc".repeat(20);

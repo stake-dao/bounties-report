@@ -39,7 +39,6 @@ export const SWAP_EXECUTOR = getAddress(
 );
 
 export const DELEGATE_REGISTRY_CREATION_BLOCK_ETH = 11225329;
-export const DELEGATE_REGISTRY_CREATION_BLOCK_BSC = 10963355;
 export const DELEGATE_REGISTRY_CREATION_BLOCK_BASE = 17894724;
 
 // Convex Voting Platform (on-chain, deployed 2026-07-07) — vlCVX Snapshot → on-chain migration

@@ -1,0 +1,33 @@
+name: "System: Check published delegations"
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 5 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event_name == 'workflow_dispatch' || vars.DELEGATION_MAESTRO_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        chain: ['1', '8453']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: ./.github/actions/setup-environment
+      - name: Require today's published Stake DAO and AutoVoter checkpoints
+        # 04:00 Paris is 02:00 or 03:00 UTC. Allow for finality and delayed Actions starts.
+        run: pnpm tsx script/indexer/delegators.ts "${{ matrix.chain }}" --check-since "$(date -u -d 'today 01:00' +%s)"
+      - if: failure() && github.ref == 'refs/heads/main'
+        uses: ./.github/actions/notify-failure
+        with:
+          workflow_name: Delegation freshness on chain ${{ matrix.chain }}
+          details: Check Maestro and refresh this chain before the distribution.
+          telegram_token: ${{ secrets.TG_API_KEY_BOT_ERROR }}

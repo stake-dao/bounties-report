@@ -28,6 +28,14 @@ vi.mock("viem", async (original) => ({
 vi.mock("../../utils/explorerUtils", () => ({
   createBlockchainExplorerUtils: () => ({ getLogsByAddressAndTopics: state.logs }),
 }));
+vi.mock("../../utils/getClients", () => ({
+  getClient: async () => ({
+    getBlock: async (params: unknown) => {
+      expect(params).toEqual({ blockTag: "finalized" });
+      return { number: BigInt(state.head), timestamp: 200n };
+    },
+  }),
+}));
 
 const DELEGATE = "0x1111111111111111111111111111111111111111";
 const USER = "0x2222222222222222222222222222222222222222";
@@ -56,6 +64,35 @@ afterEach(() => {
 });
 
 describe("delegator checkpoint integrity", () => {
+  beforeEach(() => vi.setSystemTime(200_000));
+
+  it("rejects unsupported chains, stale finality and checkpoint regression before scanning", async () => {
+    await expect(cache.fetchAllDelegators("56", [DELEGATE])).rejects.toThrow(/Unsupported/);
+    vi.setSystemTime(3_801_000);
+    await expect(cache.fetchAllDelegators("1", [DELEGATE])).rejects.toThrow(/stale finalized/);
+    vi.setSystemTime(200_000);
+    state.head = 29_999_999;
+    await expect(cache.fetchAllDelegators("1", [DELEGATE])).rejects.toThrow(/Cannot advance/);
+    expect(state.logs).not.toHaveBeenCalled();
+  });
+
+  it("requires both checkpoints at the proposal timestamp and the same block", async () => {
+    async function checkpoint(index: number, blockNumber: number, timestamp: number) {
+      const file = path.join(state.root, "delegations", "1", `${cache.DELEGATION_TARGETS[index]}.parquet`);
+      const writer = await ParquetWriter.openFile(schema, file);
+      await writer.appendRow({ event: "EndBlock", user: "", spaceId: "", blockNumber, timestamp });
+      await writer.close();
+    }
+    await checkpoint(0, 20, 100);
+    await expect(cache.checkDelegationPair("1", 100)).rejects.toThrow(/Invalid EndBlock/);
+    await checkpoint(1, 19, 99);
+    await expect(cache.checkDelegationPair("1", 100)).rejects.toThrow(/Stale/);
+    await checkpoint(1, 21, 101);
+    await expect(cache.checkDelegationPair("1", 100)).rejects.toThrow(/Mismatched/);
+    await checkpoint(1, 20, 100);
+    expect(await cache.checkDelegationPair("1", 100)).toEqual({ block: 20, timestamp: 100 });
+  });
+
   it("does not checkpoint a partially collected range, then retries it on recovery", async () => {
     const before = readFileSync(file);
     const ranges: number[] = [];
