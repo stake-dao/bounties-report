@@ -122,7 +122,7 @@ class BlockchainExplorerUtils {
           return { result: [] };
         } else {
           detail = `${sanitize(data?.message)}: ${sanitize(data?.result)}`;
-          retryable = data?.status === "0" && /rate limit|query timeout|server (?:too )?busy/i.test(String(data.result));
+          retryable = data?.status === "0" && /rate limit|timeout|server (?:too )?busy/i.test(detail);
         }
       } catch (error) {
         detail = sanitize(error instanceof Error ? error.message : error);
