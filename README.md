@@ -109,7 +109,13 @@ Current workflow entry points are:
 - `sdTokens: Merkle` - runs and publishes legacy, sdFXS, and sdSpectra merkle steps.
 - `vlCVX: Distribution` - runs vlCVX repartition, merkle, verification, and publish steps.
 - `Compute APR` - recomputes latest vlCVX APR files.
-- `System: Index Delegators` - refreshes delegation caches.
+- `System: Index Delegators` refreshes one Snapshot chain per job. Select `1` for Ethereum or `8453` for Base. On a feature branch it verifies without publishing. Locally, `make -f automation/indexer.mk get-delegators CHAIN_ID=1` rewrites the selected pair in the checkout.
+
+### Snapshot delegation cutover
+
+1. Keep the Thursday 00:00 UTC fallback while Maestro is paused. After approval, test the two Maestro steps on `main`. Compare the published Stake DAO and AutoVoter checkpoints in each log with `pnpm tsx script/indexer/delegators.ts 1 --check-since <unix-seconds>` and the same command for `8453` on a fresh checkout. Ethereum also compares both targets with the registry across six spaces at the scanned block. Base checks the pair, without the historical RPC comparison.
+2. After approval, enable the daily 04:00 Europe/Paris schedule. Confirm a scheduled publication for each chain and run `System: Check published delegations` before setting the repository variable `DELEGATION_MAESTRO_ENABLED=true`. This switches off the weekly writer and enables an independent 05:17 UTC daily check. It alerts on Telegram if either pair fails to cover 01:00 UTC that day. The sdCRV/sdFXN generation gate separately requires coverage through each proposal's creation time.
+3. To roll back, pause Maestro and set the variable to `false`. Dispatch the affected chain on `main` immediately if a refresh was missed; do not wait until Thursday or bypass the distribution gate.
 
 ### IPFS evidence pins
 

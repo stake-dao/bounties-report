@@ -58,6 +58,7 @@ vi.mock("../../utils/utils", async (importOriginal) => {
 });
 
 vi.mock("../../utils/cacheUtils", () => ({
+  checkDelegationPair: vi.fn(),
   processAllDelegators: async () => [DELEGATOR_1, DELEGATOR_2],
 }));
 

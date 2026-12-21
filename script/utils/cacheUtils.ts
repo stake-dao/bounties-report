@@ -3,21 +3,20 @@ import {
   encodePacked,
   getAddress,
   pad,
-  createPublicClient,
-  http,
 } from "viem";
 import * as fs from "fs";
 import * as path from "path";
 import { DelegatorData } from "./types";
 import {
+  AUTO_VOTER_DELEGATION_ADDRESS,
+  DELEGATION_ADDRESS,
   DELEGATE_REGISTRY,
-  DELEGATE_REGISTRY_CREATION_BLOCK_BSC,
   DELEGATE_REGISTRY_CREATION_BLOCK_ETH,
   DELEGATE_REGISTRY_CREATION_BLOCK_BASE,
   SPACE_TO_CHAIN_ID,
 } from "./constants";
 import { createBlockchainExplorerUtils } from "./explorerUtils";
-import { base, bsc, mainnet } from "../utils/chains";
+import { getClient } from "./getClients";
 import * as parquet from "parquetjs";
 import { formatBytes32String } from "ethers/lib/utils";
 
@@ -45,20 +44,18 @@ export const fetchAllDelegators = async (
   chainId: string,
   delegationAddresses: string[]
 ) => {
-  const { rpcUrl, chain, explorerUtils, startBlock } =
-    initializeChainData(chainId);
-
-  const publicClient = createPublicClient({
-    chain,
-    transport: http(rpcUrl),
-  });
-
-  const endBlock = Number(await publicClient.getBlockNumber());
-  // Record the scanned block's timestamp in the checkpoint row: consumers prove
-  // the cache reaches the period they distribute from it.
-  const endBlockTimestamp = Number(
-    (await publicClient.getBlock({ blockNumber: BigInt(endBlock) })).timestamp
-  );
+  if (chainId !== "1" && chainId !== "8453") throw new Error(`Unsupported delegation chain ${chainId}`);
+  const startBlock = chainId === "1" ? DELEGATE_REGISTRY_CREATION_BLOCK_ETH : DELEGATE_REGISTRY_CREATION_BLOCK_BASE;
+  const explorerUtils = createBlockchainExplorerUtils();
+  const client = await getClient(Number(chainId));
+  const block = await client.getBlock({ blockTag: "finalized" });
+  const endBlock = Number(block.number);
+  const endBlockTimestamp = Number(block.timestamp);
+  const now = Math.floor(Date.now() / 1000);
+  if (!Number.isSafeInteger(endBlock) || endBlock < startBlock || !Number.isSafeInteger(endBlockTimestamp) ||
+      endBlockTimestamp > now || endBlockTimestamp < now - 3600) {
+    throw new Error(`Invalid or stale finalized block ${endBlock} at ${endBlockTimestamp} on chain ${chainId}`);
+  }
 
   for (const delegationAddress of delegationAddresses) {
     const newDelegators = await fetchDelegatorsForAddress(
@@ -97,7 +94,37 @@ export const fetchAllDelegators = async (
     // Store the merged results
     await storeDelegatorsAsParquet(chainId, delegationAddress, delegators);
   }
+  return block.number;
 };
+
+export const DELEGATION_TARGETS = [DELEGATION_ADDRESS, AUTO_VOTER_DELEGATION_ADDRESS];
+
+/** A published pair must prove the same scan boundary even when neither wallet emitted logs. */
+export async function checkDelegationPair(chainId: string, requiredTimestamp: number) {
+  if (chainId !== "1" && chainId !== "8453") throw new Error(`Unsupported delegation chain ${chainId}`);
+  if (!Number.isSafeInteger(requiredTimestamp) || requiredTimestamp <= 0) throw new Error("Invalid coverage timestamp");
+  const checkpoints = await Promise.all(DELEGATION_TARGETS.map(async address => {
+    const file = getDelegationsFilePath(chainId, address);
+    const rows = await readParquetFile(file);
+    const last = rows[rows.length - 1];
+    const block = Number(last?.blockNumber);
+    const timestamp = Number(last?.timestamp);
+    if (last?.event !== "EndBlock" || rows.filter(row => row.event === "EndBlock").length !== 1 ||
+        !Number.isSafeInteger(block) || block <= 0 || !Number.isSafeInteger(timestamp) || timestamp > Date.now() / 1000) {
+      throw new Error(`Invalid EndBlock in ${file}`);
+    }
+    if (timestamp < requiredTimestamp) {
+      throw new Error(`Stale delegation cache ${file}: block ${block} covers ${timestamp}, need ${requiredTimestamp}. Refresh chain ${chainId}.`);
+    }
+    return { block, timestamp };
+  }));
+  const [stakeDao, autoVoter] = checkpoints;
+  if (stakeDao.block !== autoVoter.block || stakeDao.timestamp !== autoVoter.timestamp) {
+    throw new Error(`Mismatched delegation checkpoints on chain ${chainId}: ${JSON.stringify(checkpoints)}`);
+  }
+  console.log(`Chain ${chainId}: Stake DAO and AutoVoter cover block ${stakeDao.block} (${new Date(stakeDao.timestamp * 1000).toISOString()})`);
+  return stakeDao;
+}
 
 /**
  * A parquet cache carries an `EndBlock` checkpoint row, written after a scan
@@ -182,47 +209,6 @@ export const processAllDelegators = async (
   return filteredDelegators.map((d) => d.user);
 };
 
-function initializeChainData(chainId: string) {
-  const DELEGATION_REGISTRY_CREATION_BLOCK =
-    chainId === "1"
-      ? DELEGATE_REGISTRY_CREATION_BLOCK_ETH
-      : chainId === "56"
-      ? DELEGATE_REGISTRY_CREATION_BLOCK_BSC
-      : DELEGATE_REGISTRY_CREATION_BLOCK_BASE;
-
-  let rpcUrl: string;
-  let chain: typeof mainnet | typeof bsc;
-
-  switch (chainId) {
-    case "1":
-      chain = mainnet;
-      rpcUrl =
-        "https://erprc.contact-69d.workers.dev/1";
-      break;
-    case "56":
-      chain = bsc;
-      rpcUrl =
-        "https://erprc.contact-69d.workers.dev/56";
-      break;
-    case "8453":
-      chain = base;
-      rpcUrl =
-        "https://erprc.contact-69d.workers.dev/8453";
-      break;
-    default:
-      throw new Error(`Unsupported chain ID: ${chainId}`);
-  }
-
-  const explorerUtils = createBlockchainExplorerUtils();
-
-  return {
-    rpcUrl,
-    chain,
-    explorerUtils,
-    startBlock: DELEGATION_REGISTRY_CREATION_BLOCK,
-  };
-}
-
 async function fetchDelegatorsForAddress(
   chainId: string,
   delegationAddress: string,
@@ -235,9 +221,10 @@ async function fetchDelegatorsForAddress(
     size: 32,
   }).toLowerCase();
 
-  let latestProcessedBlock = Number(
-    await getLatestProcessedBlock(chainId, delegationAddress)
-  );
+  const latestProcessedBlock = await getLatestProcessedBlock(chainId, delegationAddress);
+  if (!Number.isSafeInteger(latestProcessedBlock) || latestProcessedBlock > endBlock) {
+    throw new Error(`Cannot advance delegation checkpoint from ${latestProcessedBlock} to ${endBlock}`);
+  }
 
   const fetchStartBlock = Math.max(startBlock, latestProcessedBlock + 1);
 

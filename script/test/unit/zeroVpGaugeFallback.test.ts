@@ -8,7 +8,8 @@
 import { describe, it, expect, vi } from "vitest";
 import { formatUnits } from "viem";
 import { BigNumber } from "ethers";
-import { DELEGATION_ADDRESS, SD_CRV, SDCRV_SPACE } from "../../utils/constants";
+import { DELEGATION_ADDRESS, SD_CRV, SDCRV_SPACE, SDFXN_SPACE } from "../../utils/constants";
+import { checkDelegationPair } from "../../utils/cacheUtils";
 
 const mocks = vi.hoisted(() => ({
   getAllAccountClaimedSinceLastFreeze: vi.fn(async () => ({})),
@@ -72,6 +73,7 @@ vi.mock("../../utils/utils", async (importOriginal) => {
 });
 
 vi.mock("../../utils/cacheUtils", () => ({
+  checkDelegationPair: vi.fn(),
   processAllDelegators: async () => [DELEGATOR_1, DELEGATOR_2],
 }));
 
@@ -84,6 +86,12 @@ const leafAmount = (merkle: any, address: string): number => {
 };
 
 describe("createMultiMerkle zero-vp gauge fallback", () => {
+  it.each([SDCRV_SPACE, SDFXN_SPACE])("blocks %s before allocation if either cache misses proposal creation", async space => {
+    vi.mocked(checkDelegationPair).mockRejectedValueOnce(new Error("Stale AutoVoter"));
+    await expect(createMultiMerkle([proposal.id], space, [], {}, {})).rejects.toThrow("Stale AutoVoter");
+    expect(checkDelegationPair).toHaveBeenLastCalledWith("1", proposal.created);
+  });
+
   it("rejects a paid root gauge absent from proposal choices", async () => {
     const root = "0x92106dcfa053a8283213a062735649cbf0e718a2";
     await expect(createMultiMerkle(
