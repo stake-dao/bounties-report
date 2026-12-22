@@ -1,0 +1,21 @@
+{
+  "period": 1797465600,
+  "postFreeze": false,
+  "verified": false,
+  "distributor": "0x03E34b085C52985F6a5D27243F20C84bDdc01Db4",
+  "owner": "0xbd2A781f11A32929393e6959D08F78346bEDA8f6",
+  "tokens": [
+    {
+      "address": "0xd1b5651e55d4ceed36251c61c50c889b36f6abb5",
+      "root": "0x57039893a36060b98689406e4fdda8a943c269434f6eb502a6982454d60576e6",
+      "total": "578285867449261322896097",
+      "maxFunding": "290550603279988125081902"
+    },
+    {
+      "address": "0xe19d1c837b8a1c83a56cd9165b2c0256d39653ad",
+      "root": "0xa975730c5d4f50f42226c225dcb7dd1e0bfa1a37b451e9162a7fa53d555db958",
+      "total": "212187094077204164652",
+      "maxFunding": "55457401999903363529"
+    }
+  ]
+}
