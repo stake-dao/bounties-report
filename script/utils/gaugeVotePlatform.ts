@@ -1,4 +1,4 @@
-import { parseAbi, formatUnits } from "viem";
+import { parseAbi, parseAbiItem, formatUnits } from "viem";
 import { VLCVX_ADDRESS, WEEK } from "./constants";
 import { Proposal } from "./types";
 
@@ -29,6 +29,72 @@ const VLCVX_ABI = parseAbi([
 // "Equalizer" accounts (e.g. Votium) may still vote until endTime + 10 minutes;
 // the final state can only be read after that overtime.
 const EQUALIZER_OVERTIME = 600;
+const MIN_PUBLIC_VOTING_WINDOW_SECONDS = 60 * 60;
+const NEW_PROPOSAL_EVENT = parseAbiItem(
+  "event NewProposal(uint256 indexed id, uint256 start, uint256 end)"
+);
+
+/**
+ * Finds the creation block by counting proposals at historical blocks, then
+ * verifies the exact NewProposal event. A missing event fails closed.
+ */
+async function getProposalCreationTime(
+  gaugeVotePlatformAddress: string,
+  proposalId: number,
+  client: any
+): Promise<number> {
+  const latestBlock = await client.getBlockNumber();
+  let low = 0n;
+  let high = latestBlock;
+
+  while (high - low > 1n) {
+    const middle = (high + low) / 2n;
+    let countAtBlock = 0n;
+    try {
+      countAtBlock = await client.readContract({
+        address: gaugeVotePlatformAddress,
+        abi: GAUGE_VOTE_PLATFORM_ABI,
+        functionName: "proposalCount",
+        blockNumber: middle,
+      });
+    } catch {
+      // The platform was not deployed yet at this block.
+    }
+    if (countAtBlock > BigInt(proposalId)) high = middle;
+    else low = middle;
+  }
+
+  const events = await client.getLogs({
+    address: gaugeVotePlatformAddress,
+    event: NEW_PROPOSAL_EVENT,
+    args: { id: BigInt(proposalId) },
+    fromBlock: high,
+    toBlock: high,
+  });
+  if (events.length === 0) {
+    throw new Error(
+      `NewProposal event for proposal ${proposalId} could not be verified at block ${high}`
+    );
+  }
+
+  const block = await client.getBlock({ blockNumber: high });
+  return Number(block.timestamp);
+}
+
+function assertPublicVotingWindow(
+  proposalId: number,
+  startTime: number,
+  endTime: number,
+  creationTime: number
+): void {
+  const publicWindow = endTime - Math.max(startTime, creationTime);
+  if (publicWindow < MIN_PUBLIC_VOTING_WINDOW_SECONDS) {
+    throw new Error(
+      `Unsafe on-chain proposal ${proposalId}: public voting window ${publicWindow}s ` +
+        `is below ${MIN_PUBLIC_VOTING_WINDOW_SECONDS}s`
+    );
+  }
+}
 
 // Public gateways shed oversized eth_calls under load ("evm timeout",
 // -32009 - see getContributingWeightsAtVote in onChainDelegation.ts), a
@@ -179,6 +245,17 @@ export const getOnChainProposal = async (
   }
 
   const [startTime, endTime, epoch] = proposalData as [bigint, bigint, bigint];
+  const creationTime = await getProposalCreationTime(
+    gaugeVotePlatformAddress,
+    proposalId,
+    client
+  );
+  assertPublicVotingWindow(
+    proposalId,
+    Number(startTime),
+    Number(endTime),
+    creationTime
+  );
 
   const gaugeCount: bigint = await client.readContract({
     address: gaugeVotePlatformAddress,
