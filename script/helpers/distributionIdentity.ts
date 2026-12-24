@@ -17,7 +17,7 @@ export function capture(kind: string, epoch: number, read: (path: string) => Buf
   if (!Number.isSafeInteger(epoch) || epoch <= 0 || epoch % 604800 !== 0) throw new Error("Invalid epoch");
   const base = `bounties-reports/${epoch}`;
   const delegators = kind === "vlcvx-delegators";
-  if (!delegators && !["sdtokens-check", "sdtokens-submit"].includes(kind)) throw new Error("Invalid identity kind");
+  if (!delegators && !["sdtokens-check", "sdtokens-submit", "sdtokens-atomic"].includes(kind)) throw new Error("Invalid identity kind");
   const bytes = read(`${base}/${delegators ? "vlCVX/merkle_data_delegators.json" : "sdtokens-distribution.json"}`) as Buffer;
   const data = JSON.parse(bytes.toString());
   const roots: Record<string, string> = {};
@@ -27,6 +27,9 @@ export function capture(kind: string, epoch: number, read: (path: string) => Buf
   } else {
     if (data.period !== epoch) throw new Error("Distribution epoch mismatch");
     if (kind === "sdtokens-submit" && (data.verified !== true || data.postFreeze !== true)) throw new Error("Distribution not verified post-freeze");
+    if (kind === "sdtokens-atomic" && (data.verified !== true || data.postFreeze !== false || data.tokens.length !== 2)) {
+      throw new Error("Expected two verified live-parent candidates");
+    }
     for (const token of data.tokens) {
       const address = token.address.toLowerCase();
       if (roots[address]) throw new Error("Duplicate token");
@@ -58,7 +61,9 @@ if (require.main === module) {
     exportIdentity(snapshot, revision);
     // Read committed bytes, not a mutable working copy after a rebase/push.
     const identity = exportIdentity(snapshot, revision, path => execFileSync("git", ["show", `${revision}:${path}`], { maxBuffer: 64 * 1024 * 1024 }));
-    writeFileSync(process.env.JOB_RESULT_PATH || "/tmp/job_result.json", JSON.stringify({ status: "executed", outputs: { identity: JSON.stringify(identity) } }));
+    writeFileSync(process.env.JOB_RESULT_PATH || "/tmp/job_result.json", JSON.stringify({
+      status: "executed", commitHash: revision, period: identity.epoch, outputs: { identity: JSON.stringify(identity) },
+    }));
   } else if (command === "verify") {
     const identity: Identity = JSON.parse(process.env.DISTRIBUTION_IDENTITY!);
     const revision = execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim();

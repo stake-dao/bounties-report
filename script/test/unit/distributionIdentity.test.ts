@@ -29,4 +29,15 @@ describe("distribution identity", () => {
     expect(() => exportIdentity(snapshot, revision, read)).toThrow(/changed after verification/);
     expect(() => capture("sdtokens-check", epoch + 604800, read)).toThrow(/epoch mismatch/);
   });
+
+  it("binds both live candidates to the checked commit and rejects stage substitutions", () => {
+    const tokens = [{ address: token, root }, { address: "0x0000000000000000000000000000000000000002", root: `0x${"22".repeat(32)}` }];
+    const data = { period: epoch, tokens, verified: true, postFreeze: false };
+    const read = (path: string) => path.endsWith("merkle.json") ? bytes([]) : bytes(data);
+    const candidate = capture("sdtokens-atomic", epoch, read);
+    expect(exportIdentity(candidate, revision, read)).toEqual({ ...candidate, revision });
+    for (const change of [{ verified: false }, { postFreeze: true }, { tokens: tokens.slice(1) }]) {
+      expect(() => capture("sdtokens-atomic", epoch, () => bytes({ ...data, ...change }))).toThrow(/live-parent/);
+    }
+  });
 });

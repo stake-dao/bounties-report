@@ -23,3 +23,13 @@ Allocation checks use actual converted proceeds. A favorable conversion therefor
 Curve input verification assumes the atomic conversion lane; Guard weeks of either protocol are verified by their completion proof. Unwrapped rewards on other chains are outside the Ethereum sd report and are listed explicitly as warnings. This gate does not validate their separate distributions.
 
 The FXN weekly Actions job needs `GIT_ACCESS_TOKEN` with Contents read and Actions read access to the private `stake-dao/automation-guard` repository, plus the Guard Redis connection and an ACL that permits its FXN reconciliation lease and journal checks. A manual Guard check does not trigger the Maestro report step: dispatch `reports.yaml` with `protocol=fxn`, `type=weekly` and its successful `check_run_id`. Completion failures are recorded in both the job log and `job-result` artifact.
+
+## Prepare both trees before freezing claims
+
+`sdtokens-post-freeze.yaml` keeps the existing `check` and `post-freeze` stages. The coordinated Watchdog rollout uses `stage=atomic` instead. It does not freeze claims or move funds.
+
+1. Run the report gate, rebuild both sdCRV and sdFXN trees and independently reconstruct them. V7 requires the two live roots to match the carry-over trees. A frozen, stale or already applied parent stops preparation.
+2. Record `verified=true`, `postFreeze=false` and each token's exact funding ceiling. `verified` describes producer checks only. Snapshot the distribution and claims before committing; compare them with the final pushed revision, including after a rebase.
+3. In execute mode, publish `job-result/job_result.json` with the final `commitHash` and `period`. Maestro sends this run ID to both Watchdog checks. Guard needs two independent approvals before it can freeze, fund and queue the pair in one transaction.
+
+If a claim changes the carry-over before submission, reconcile any transaction first, then rebuild the pair. Do not reuse a previous approval. Publishing to `latest/` still requires matching active roots after the timelock.

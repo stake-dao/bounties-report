@@ -12,14 +12,15 @@ const TOKENS = new Set([
 ]);
 
 export function buildDistribution(
-  log: LogData, merkle: MerkleEntry[], period: number, verified: boolean,
+  log: LogData, merkle: MerkleEntry[], period: number, stage: "check" | "atomic" | "post-freeze",
   balances: Map<string, readonly [bigint, bigint]>,
 ) {
-  if (log.period !== period || (verified && log.postFreeze !== true)) {
-    throw new Error("stale or pre-freeze log");
+  if (log.period !== period || log.postFreeze !== (stage === "post-freeze")) {
+    throw new Error("stale log or wrong verification stage");
   }
   const targets = ethereumTargets(log);
   if (new Set(targets.tokens).size !== targets.tokens.length) throw new Error("duplicate targets");
+  if (stage === "atomic" && targets.tokens.length !== TOKENS.size) throw new Error("both sdTokens required");
   checkV6(log, merkle, targets);
   const tokens = targets.tokens.map((address, index) => {
     if (!TOKENS.has(address)) throw new Error(`unsupported token ${address}`);
@@ -39,7 +40,7 @@ export function buildDistribution(
     if (maxFunding > balance[1]) throw new Error(`insufficient funding for ${address}`);
     return { address, root: targets.roots[index], total: total.toString(), maxFunding: maxFunding.toString() };
   });
-  return { period, postFreeze: log.postFreeze === true, verified, distributor: DISTRIBUTOR, owner: OWNER, tokens };
+  return { period, postFreeze: log.postFreeze, verified: stage !== "check", distributor: DISTRIBUTOR, owner: OWNER, tokens };
 }
 
 async function main() {
@@ -56,7 +57,8 @@ async function main() {
       client.readContract({ address: token as `0x${string}`, abi: erc20Abi, functionName: "balanceOf", args: [BOTMARKETS.ethereum as `0x${string}`] }),
     ]));
   }
-  const distribution = buildDistribution(log, merkle, period, process.argv.includes("--verified"), balances);
+  const stage = process.argv.includes("--atomic") ? "atomic" : process.argv.includes("--verified") ? "post-freeze" : "check";
+  const distribution = buildDistribution(log, merkle, period, stage, balances);
   console.log(JSON.stringify({
     event: "sdtokens_distribution_checked", period,
     postFreeze: distribution.postFreeze,

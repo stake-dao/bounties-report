@@ -314,7 +314,7 @@ jobs:
           WEEK=604800
           CURRENT_TIMESTAMP=$(date +%s)
           CURRENT_PERIOD=$(( CURRENT_TIMESTAMP / WEEK * WEEK ))
-          echo "current=$CURRENT_PERIOD" >> $GITHUB_OUTPUT
+          echo "current=$CURRENT_PERIOD" >> "$GITHUB_OUTPUT"
 
       - name: Check if already published
         if: inputs.step == 'publish'
@@ -337,7 +337,7 @@ jobs:
           # Check if source file exists
           if [ ! -f "${SOURCE_FILE}" ]; then
             echo "Source file not found (${SOURCE_FILE}), skipping publish"
-            echo "skip=true" >> $GITHUB_OUTPUT
+            echo "skip=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
@@ -345,12 +345,12 @@ jobs:
           if [ -f "${LATEST_FILE}" ]; then
             if diff -q "${SOURCE_FILE}" "${LATEST_FILE}" > /dev/null 2>&1; then
               echo "Already published (files match), skipping"
-              echo "skip=true" >> $GITHUB_OUTPUT
+              echo "skip=true" >> "$GITHUB_OUTPUT"
               exit 0
             fi
           fi
 
-          echo "skip=false" >> $GITHUB_OUTPUT
+          echo "skip=false" >> "$GITHUB_OUTPUT"
 
       # ── Safeguard: verify on-chain root matches source before publishing ──
       - name: Verify on-chain root matches source
@@ -381,10 +381,9 @@ jobs:
 
           cp "bounties-reports/${PERIOD}/vlCVX/vlcvx_merkle.json" "bounties-reports/latest/vlCVX/vlcvx_merkle.json"
 
-          for file in bounties-reports/${PERIOD}/vlCVX/vlcvx_merkle_*.json; do
+          for file in "bounties-reports/${PERIOD}/vlCVX/"vlcvx_merkle_*.json; do
             if [ -f "$file" ]; then
-              CHAIN_ID=$(echo "$file" | sed 's/.*_\([0-9]*\)\.json/\1/')
-              cp "$file" "bounties-reports/latest/vlCVX/vlcvx_merkle_${CHAIN_ID}.json"
+              cp "$file" "bounties-reports/latest/vlCVX/${file##*/}"
             fi
           done
 

@@ -22,7 +22,7 @@ const ZERO_ROOT =
   "0x0000000000000000000000000000000000000000000000000000000000000000";
 const CLAIMED_TOPIC =
   "0x4766921f5c59646d22d7d266a29164c8e9623684d8dfdbd931731dfdca025238";
-const LOG_BLOCK_CHUNK = 50_000n;
+const LOG_BLOCK_CHUNK = 10_000n;
 const ADDRESS_PATTERN = /^0x[0-9a-fA-F]{40}$/;
 const ROOT_PATTERN = /^0x[0-9a-fA-F]{64}$/;
 
@@ -856,22 +856,24 @@ export function checkV6(
   };
 }
 
-async function checkV7(
+export async function checkV7(
   clientPromise: Promise<PublicClient>,
   log: LogData,
   merkle: MerkleEntry[],
   targets: EthereumTargets,
+  liveParent?: MerkleEntry[],
 ): Promise<CheckResult> {
   const currentPeriod = Math.floor(Date.now() / 1000 / WEEK) * WEEK;
   if (log.period !== currentPeriod) {
     throw new Error(`log.period=${String(log.period)}; current week=${currentPeriod}`);
   }
-  if (log.postFreeze !== true) {
-    throw new Error(`log.postFreeze=${String(log.postFreeze)}; expected true`);
+  if (log.postFreeze !== (liveParent === undefined)) {
+    throw new Error(`log.postFreeze=${String(log.postFreeze)}; wrong verification stage`);
   }
 
   const client = await clientPromise;
   const entries = entriesByEthereumAddress(merkle);
+  const parents = liveParent && entriesByEthereumAddress(liveParent);
   for (const token of targets.tokens) {
     const entry = entries.get(token);
     if (!entry) throw new Error(`target token ${token} is absent from merkle.json`);
@@ -884,7 +886,14 @@ async function checkV7(
       functionName: "merkleRoot",
       args: [token as `0x${string}`],
     });
-    if (onchainRoot.toLowerCase() !== ZERO_ROOT) {
+    if (parents) {
+      const prior = parents.get(token);
+      const root = normalizeRoot(prior?.root, `${token} parent root`);
+      if (root === ZERO_ROOT || root === normalizeRoot(entry.root, "candidate") || onchainRoot.toLowerCase() !== root ||
+          normalizeAddress(prior?.merkleContract, "parent distributor") !== normalizeAddress(entry.merkleContract, "distributor")) {
+        throw new Error(`${displayToken(entry, token)}: live root differs from the carry-over tree or already applied`);
+      }
+    } else if (onchainRoot.toLowerCase() !== ZERO_ROOT) {
       throw new Error(`${displayToken(entry, token)} is not frozen: ${onchainRoot}`);
     }
   }
@@ -893,7 +902,7 @@ async function checkV7(
     id: "V7",
     name: "Ordering",
     ok: true,
-    detail: `${targets.tokens.length} roots frozen; period=${currentPeriod}; postFreeze=true`,
+    detail: `${targets.tokens.length} roots ${parents ? "match live parents" : "frozen"}; period=${currentPeriod}`,
   };
 }
 
@@ -1016,7 +1025,8 @@ async function main(): Promise<void> {
   results.push(await runCheck("V6", "Surplus", () => checkV6(log, merkle, targets)));
   results.push(
     await runCheck("V7", "Ordering", () =>
-      checkV7(clientPromise, log, merkle, targets),
+      checkV7(clientPromise, log, merkle, targets,
+        process.argv.includes("--atomic") ? findPreviousMerkle(period).merkle : undefined),
     ),
   );
   results.push(await runCheck("V8", "Scope", () => checkV8(log, merkle, targets)));

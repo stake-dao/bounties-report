@@ -21,7 +21,7 @@ on:
         type: string
         default: ''
       identity:
-        description: 'Immutable delegator identity from the producer (required for delegators)'
+        description: 'Optional delegator evidence for this revision and explicit epoch; omit for verification without an identity export'
         required: false
         type: string
       dispatch_id:
@@ -55,20 +55,11 @@ jobs:
           token: ${{ secrets.GIT_ACCESS_TOKEN }}
           fetch-depth: 0
 
-      - name: Checkout exact delegator evidence
-        if: inputs.type == 'delegators'
-        env:
-          DISTRIBUTION_IDENTITY: ${{ inputs.identity }}
-        run: |
-          revision=$(jq -er '.revision' <<< "$DISTRIBUTION_IDENTITY")
-          [[ "$revision" =~ ^[a-f0-9]{40}$ ]]
-          git checkout --detach "$revision"
-
       - name: Setup environment
         uses: ./.github/actions/setup-environment
 
       - name: Bind verification to producer bytes
-        if: inputs.type == 'delegators'
+        if: inputs.type == 'delegators' && inputs.identity != ''
         env:
           DISTRIBUTION_IDENTITY: ${{ inputs.identity }}
           EPOCH: ${{ inputs.epoch }}
@@ -104,11 +95,11 @@ jobs:
           TEST_TELEGRAM_CHAT_ID: ${{ secrets.TEST_TELEGRAM_CHAT_ID }}
 
       - name: Export identity only after verification passes
-        if: inputs.type == 'delegators'
+        if: inputs.type == 'delegators' && inputs.identity != ''
         run: pnpm tsx script/helpers/distributionIdentity.ts export "$RUNNER_TEMP/distribution-snapshot.json"
 
       - uses: actions/upload-artifact@v4
-        if: inputs.type == 'delegators'
+        if: inputs.type == 'delegators' && inputs.identity != ''
         with:
           name: job-result
           path: /tmp/job_result.json
