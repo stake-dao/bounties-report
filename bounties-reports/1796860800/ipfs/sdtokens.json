@@ -1,0 +1,62 @@
+{
+  "bounties-reports/1796860800/curve-attribution.json": {
+    "cid": "QmZhucppY5ZTYhi6ZoBUuQ1pdqvmXmHU9MK4YBPamKcA3e",
+    "ipfsHash": "0xa8e29c5bc3ca620b91b611a18d0f5e7c2e4371789802b78eed98712df1a76e35",
+    "sha256": "cc9f6888bcc4170361a2d62977ec887499034e74a2951b9ef563241012ce6cf6",
+    "size": 20652
+  },
+  "bounties-reports/1796860800/curve-otc.csv": {
+    "cid": "QmTRYhJF94ssoFUFRDErnJa8UpHznXvwYCZ3qjvEqrU6dU",
+    "ipfsHash": "0x4b8b89e7d2109643160d09d361066cd032efde8cda6a83d51e1334efaee6b9ff",
+    "sha256": "6a2d5a46a6ba843da229c6caf49bab5262e5d80aae1398f7be0341e0c3d0ebbe",
+    "size": 110
+  },
+  "bounties-reports/1796860800/curve.csv": {
+    "cid": "QmNhGcsMihy8YsL1fimnpC4EJgLHDPt3jEVnAzDWxttD88",
+    "ipfsHash": "0x0548382aebb0cdeea9bd8ecb5d9a52b18ee25332219570a71879c9a44d6e2f15",
+    "sha256": "9f2f346c32bf37327f5beae669dc17ce1585cdac978f89cda7018888859be0b0",
+    "size": 5039
+  },
+  "bounties-reports/1796860800/fxn-attribution.json": {
+    "cid": "QmWnpQKFwP6VnsUpeBRamGHKTs9R9Vu9yBroFRrXddnr8j",
+    "ipfsHash": "0x7d918e8083cc478caac0c95846b719c647391680a52b8193e1391f077fab016c",
+    "sha256": "c9401999974bedc70164f0dcc7a5250dc214d02c143bfb8518cdeee53e5dac73",
+    "size": 1125
+  },
+  "bounties-reports/1796860800/fxn.csv": {
+    "cid": "QmVc2VFvWbMzVtQ7EfbjTFFUTJ8JKsaU7RRs4txRuax95z",
+    "ipfsHash": "0x6bf225474a8ca3312395a47291eff5b2f9aa0acaaf821f257c06da525cb75ce9",
+    "sha256": "06f25a72d26d2004624ebcc7dfdd132282661c4d6fe955b13ddcf48d82524565",
+    "size": 486
+  },
+  "bounties-reports/1796860800/merkle.json": {
+    "cid": "QmPxqa2mc3yNTkut6LoKp1zLuSLqW781BgtSyWGeaX7jqk",
+    "ipfsHash": "0x1820e05977c26b5184c3d52781359842ceca83cd0ac2a565d680d4afaba7df23",
+    "sha256": "8e357a8b5bf007c71d456e6699f87674b91e34bd19e3731b7595f2658fc386bd",
+    "size": 1384624
+  },
+  "bounties-reports/1796860800/sdtokens-distribution.json": {
+    "cid": "QmUrCUNpo2rCJG2TfXGTrdXXyGDuqMzYoHxwUNBMSUusXe",
+    "ipfsHash": "0x60b7e13fdb53827b9def641636a18e47c5ef643e6188a439fa7ef30dce4bce69",
+    "sha256": "3d794e613d1e073628fa537564e55b7d5e2fd60fd37a2a54affe3503f6c2b30b",
+    "size": 700
+  },
+  "data/merkle_updates/1/0x03e34b085c52985f6a5d27243f20c84bddc01db4/0xd1b5651e55d4ceed36251c61c50c889b36f6abb5.json": {
+    "cid": "QmWjYtZXSf3ArydMV6qYdWbAoD1oSKNrhRnX6vgLB3gPJL",
+    "ipfsHash": "0x7cbb460bb2dcffc087c729cb3aa8a2db3180660e6eeef538ded15df0be97babd",
+    "sha256": "b334b5bcb7cc50111051caf4b8ec2b5f54602237b57f3f0fb9d216b87a18b157",
+    "size": 89
+  },
+  "data/merkle_updates/1/0x03e34b085c52985f6a5d27243f20c84bddc01db4/0xe19d1c837b8a1c83a56cd9165b2c0256d39653ad.json": {
+    "cid": "QmWjYtZXSf3ArydMV6qYdWbAoD1oSKNrhRnX6vgLB3gPJL",
+    "ipfsHash": "0x7cbb460bb2dcffc087c729cb3aa8a2db3180660e6eeef538ded15df0be97babd",
+    "sha256": "b334b5bcb7cc50111051caf4b8ec2b5f54602237b57f3f0fb9d216b87a18b157",
+    "size": 89
+  },
+  "log.json": {
+    "cid": "Qmc3iCRWcuZKbhyiPGRo8PrK3VGecHcfCTYuSE4K6jukHF",
+    "ipfsHash": "0xcbacaff6af3ca24e1e433401080c4f0db150f1df06ca660a0151dfd94f4be89a",
+    "sha256": "4ef6306ebb9fbbf0ef8df2c78b7529b648b312baa710b8c0c20dd60df2375524",
+    "size": 7384
+  }
+}

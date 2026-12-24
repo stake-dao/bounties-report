@@ -119,6 +119,7 @@ jobs:
         if: inputs.type == 'delegators' && inputs.step == 'merkle'
         run: make -f automation/distribution.mk run-merkles PROTOCOL=vlCVX TYPE=delegators CI_SETUP_DONE=1
         env:
+          MAESTRO_DISPATCH_ID: ${{ inputs.dispatch_id }}
           EXPLORER_KEY: ${{ secrets.ETHERSCAN_TOKEN }}
           WEB3_ALCHEMY_API_KEY: ${{ secrets.WEB3_ALCHEMY_API_KEY }}
           ROUTEMESH_API_KEY: ${{ secrets.ROUTEMESH_API_KEY }}
@@ -164,15 +165,21 @@ jobs:
         id: voters_merkle_state
         if: inputs.type == 'voters' && inputs.step == 'merkle'
         run: |
+          WEEK=604800
+          CURRENT_TIMESTAMP=$(date +%s)
+          PERIOD=$((CURRENT_TIMESTAMP / WEEK * WEEK))
+          # Validate before cache reuse or force regeneration can skip the generator guard.
+          if [ -n "$MAESTRO_DISPATCH_ID" ] && [[ "$MAESTRO_DISPATCH_ID" != "votemarket-v2:${PERIOD}:"* ]]; then
+            echo "Dispatch does not match current reward epoch ${PERIOD}." >&2
+            exit 1
+          fi
+
           if [ "$FORCE_UPDATE" = "true" ]; then
             echo "Forced voters merkle regeneration requested."
             echo "skip=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          WEEK=604800
-          CURRENT_TIMESTAMP=$(date +%s)
-          PERIOD=$((CURRENT_TIMESTAMP / WEEK * WEEK))
           MERKLE_FILES=(
             "bounties-reports/${PERIOD}/vlCVX/curve/merkle_data_non_delegators.json"
             "bounties-reports/${PERIOD}/vlCVX/fxn/merkle_data_non_delegators.json"
@@ -196,12 +203,14 @@ jobs:
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
         env:
+          MAESTRO_DISPATCH_ID: ${{ inputs.dispatch_id }}
           FORCE_UPDATE: ${{ inputs.force_merkle && 'true' || 'false' }}
 
       - name: Create merkle (voters)
         if: inputs.type == 'voters' && inputs.step == 'merkle' && steps.voters_merkle_state.outputs.skip != 'true'
         run: make -f automation/distribution.mk run-merkles PROTOCOL=vlCVX TYPE=non-delegators CI_SETUP_DONE=1
         env:
+          MAESTRO_DISPATCH_ID: ${{ inputs.dispatch_id }}
           EXPLORER_KEY: ${{ secrets.ETHERSCAN_TOKEN }}
           WEB3_ALCHEMY_API_KEY: ${{ secrets.WEB3_ALCHEMY_API_KEY }}
           ROUTEMESH_API_KEY: ${{ secrets.ROUTEMESH_API_KEY }}
@@ -262,6 +271,37 @@ jobs:
           TEST_TELEGRAM_API_KEY: ${{ secrets.TEST_TELEGRAM_API_KEY }}
           TEST_TELEGRAM_CHAT_ID: ${{ secrets.TEST_TELEGRAM_CHAT_ID }}
 
+      # Watchdog's pre-submit check reads this exact pushed commit, never latest or main.
+      - name: Record voters candidate
+        if: inputs.type == 'voters' && inputs.step == 'merkle'
+        run: |
+          WEEK=604800
+          PERIOD=$(( $(date +%s) / WEEK * WEEK ))
+          if [ -n "$MAESTRO_DISPATCH_ID" ] && [[ "$MAESTRO_DISPATCH_ID" != "votemarket-v2:${PERIOD}:"* ]]; then
+            echo "Dispatch does not match current reward epoch ${PERIOD}." >&2
+            exit 1
+          fi
+          git fetch --quiet origin main
+          COMMIT=$(git rev-parse HEAD)
+          git merge-base --is-ancestor "$COMMIT" origin/main
+          git cat-file -e "$COMMIT:bounties-reports/$PERIOD/vlCVX/vlcvx_merkle.json"
+          test -z "$(git status --porcelain -- "bounties-reports/$PERIOD")"
+          jq -n --arg sha "$COMMIT" --argjson period "$PERIOD" --arg reused "$REUSED" \
+            '{status:"executed",reason:"vlCVX voters candidate pushed",commitHash:$sha,period:$period,reused:($reused == "true")}' \
+            > /tmp/job_result.json
+        env:
+          MAESTRO_DISPATCH_ID: ${{ inputs.dispatch_id }}
+          REUSED: ${{ steps.voters_merkle_state.outputs.skip }}
+
+      - name: Upload voters candidate
+        if: inputs.type == 'voters' && inputs.step == 'merkle'
+        uses: actions/upload-artifact@v4
+        with:
+          name: job-result
+          path: /tmp/job_result.json
+          if-no-files-found: error
+          retention-days: 7
+
       # ── Publish (on-chain root verified, post-submit) ──
       - name: Pull latest before publish
         if: inputs.step == 'publish'
@@ -279,12 +319,14 @@ jobs:
       - name: Check if already published
         if: inputs.step == 'publish'
         id: check_published
+        env:
+          TYPE: ${{ inputs.type }}
+          PERIOD: ${{ steps.period.outputs.current }}
         run: |
-          PERIOD=${{ steps.period.outputs.current }}
           SOURCE_DIR="bounties-reports/${PERIOD}/vlCVX"
           LATEST_DIR="bounties-reports/latest/vlCVX"
 
-          if [ "${{ inputs.type }}" == "voters" ]; then
+          if [ "$TYPE" == "voters" ]; then
             SOURCE_FILE="${SOURCE_DIR}/vlcvx_merkle.json"
             LATEST_FILE="${LATEST_DIR}/vlcvx_merkle.json"
           else
@@ -314,8 +356,10 @@ jobs:
       - name: Verify on-chain root matches source
         id: verify
         if: inputs.step == 'publish' && steps.check_published.outputs.skip != 'true'
-        run: pnpm tsx script/helpers/verifyOnchainRoot.ts --target ${{ inputs.type }} --period ${{ steps.period.outputs.current }}
+        run: pnpm tsx script/helpers/verifyOnchainRoot.ts --target "$TYPE" --period "$PERIOD"
         env:
+          TYPE: ${{ inputs.type }}
+          PERIOD: ${{ steps.period.outputs.current }}
           WEB3_ALCHEMY_API_KEY: ${{ secrets.WEB3_ALCHEMY_API_KEY }}
           ROUTEMESH_API_KEY: ${{ secrets.ROUTEMESH_API_KEY }}
 
@@ -330,8 +374,9 @@ jobs:
 
       - name: Publish voters to latest
         if: inputs.type == 'voters' && inputs.step == 'publish' && steps.check_published.outputs.skip != 'true' && steps.verify.outputs.skip != 'true'
+        env:
+          PERIOD: ${{ steps.period.outputs.current }}
         run: |
-          PERIOD=${{ steps.period.outputs.current }}
           mkdir -p "bounties-reports/latest/vlCVX"
 
           cp "bounties-reports/${PERIOD}/vlCVX/vlcvx_merkle.json" "bounties-reports/latest/vlCVX/vlcvx_merkle.json"
@@ -345,8 +390,9 @@ jobs:
 
       - name: Publish delegators to latest
         if: inputs.type == 'delegators' && inputs.step == 'publish' && steps.check_published.outputs.skip != 'true' && steps.verify.outputs.skip != 'true'
+        env:
+          PERIOD: ${{ steps.period.outputs.current }}
         run: |
-          PERIOD=${{ steps.period.outputs.current }}
           mkdir -p "bounties-reports/latest/vlCVX"
           cp "bounties-reports/${PERIOD}/vlCVX/merkle_data_delegators.json" "bounties-reports/latest/vlCVX/vlcvx_merkle_delegators.json"
 

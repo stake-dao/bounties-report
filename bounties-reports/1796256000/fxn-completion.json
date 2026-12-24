@@ -1,0 +1,93 @@
+{
+  "carryIn": {},
+  "chainId": 1,
+  "checkRunAttempt": "1",
+  "checkRunId": "47234086780",
+  "checkedBlock": 26553113,
+  "checkedBlockHash": "0x80e44df70182a71364a18b5695d5f3d36f013a5b27b084f27bea38c9c31280c0",
+  "confirmations": 12,
+  "delegated": {},
+  "epoch": 1796256000,
+  "excluded": [],
+  "expected": {
+    "0x365accfca291e7d3914637abf1f7635db165bb09": "57048017997335976397",
+    "0xdbdb4d16eda451d0503b854cf79d55697f90c8df": "49764442770248969422"
+  },
+  "fromBlock": 26545882,
+  "guardCommit": "ac3e91cd7c06a337f0bbe2d20f0a60ce33dd0519",
+  "inventoryBoundary": 26502838,
+  "inventoryBoundaryHash": "0x3df61421c3d4d4ac47177f8a4479b81ce250c797ec98e737ccf4e13c5c71274c",
+  "laneId": "0xb47ff6b6acbeb1889cd35f85691ba66fa3aa69d4b8ca79c2e9ceae71005cb304",
+  "nativeConverted": "64111131087429168384",
+  "nativeFunded": "57048017997335976397",
+  "pipelineRun": "fxn-swaps-guard:1796256000:3ff496fc-ecff-424b-a815-04c45e154fe8",
+  "protocol": "fxn",
+  "purged": {},
+  "remaining": {},
+  "remainingReasons": {},
+  "schema": 1,
+  "sdDelivered": "64111131087429168384",
+  "sdProduced": "64111131087429168384",
+  "sdPulled": "0",
+  "sold": {
+    "0xdbdb4d16eda451d0503b854cf79d55697f90c8df": "49764442770248969422"
+  },
+  "sourceCommit": "4bcc45a6416896b69f0d065379b496a17f7871ba",
+  "sourceDigest": "0x0563689308e7890e4da992d06e19a0d18c0bcd774d3b6591e9818b45d2e58c0e",
+  "sources": {
+    "votemarket_v2": {
+      "digest": "0xdda20dd3228625438d043dda8d4115bdcf1315771d0e8e6483d2de98fbfb23fe",
+      "path": "weekly-bounties/1796256000/votemarket-v2/claimed_bounties.json"
+    }
+  },
+  "strict": true,
+  "transactions": [
+    {
+      "blockHash": "0xcd00d670d42d5f3a89ea5631f37ec74306074ed58895ff566ef103916e862749",
+      "blockNumber": 26553078,
+      "hash": "0x7b46e1b9b87ecedd5a59ffe22bb90a5eafaa87b10e441f57e255b33086517b42",
+      "logIndices": [
+        749,
+        750,
+        751,
+        752,
+        753,
+        760,
+        765,
+        769,
+        770,
+        771,
+        772,
+        773,
+        774,
+        779,
+        781,
+        782
+      ],
+      "nativeBought": "7063113090093191987",
+      "nativeConverted": "64111131087429168384",
+      "nativeFunded": "57048017997335976397",
+      "sdDelivered": "64111131087429168384",
+      "sdProduced": "64111131087429168384",
+      "sdPulled": "0",
+      "sold": {
+        "0xdbdb4d16eda451d0503b854cf79d55697f90c8df": "49764442770248969422"
+      },
+      "swaps": [
+        {
+          "amountIn": "49764442770248969422",
+          "amountOut": "7063113090093191987",
+          "logIndex": 770,
+          "sellToken": "0xdbdb4d16eda451d0503b854cf79d55697f90c8df"
+        }
+      ]
+    }
+  ],
+  "reportFingerprint": "461ee55c67ecffa262e2ca8f0d5be346fd3261ff5ef4f5acb03fede92fa1172d",
+  "outputs": {
+    "bounties-reports/1796256000/fxn.csv": "a61258ffcd45a1c1c6c6528c7bd2d5fcca2c50d3fd27a461580380e617519f08",
+    "bounties-reports/1796256000/fxn-attribution.json": "7ef4c3beca9f86cf993e282b92ab0b7e5cb645f0b6583cfe6b8afd0170bf251f",
+    "bounties-reports/1796256000/raw/fxn/fxn.csv": null,
+    "bounties-reports/1796256000/delegation/fxn.csv": null
+  }
+}

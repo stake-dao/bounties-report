@@ -38,11 +38,14 @@ export type EffectiveVote = {
  * (GaugeVoteHelper); the delegate keeps a residual virtual vote for its own
  * baseWeight. VP is conserved per delegate up to the helper's 0.1 vlCVX
  * granularity — a larger drift throws.
+ * If requested, record the full ordered active set used for each expanded
+ * delegate, including wallets with zero contributing VP in this vote.
  */
 export const expandDelegateVotes = async (
   votes: any[],
   proposal: any,
-  client: any
+  client: any,
+  delegatorsByVoter?: Record<string, string[]>
 ): Promise<EffectiveVote[]> => {
   if (votes.length === 0) return [];
   const epoch = Number(proposal.snapshot);
@@ -70,6 +73,9 @@ export const expandDelegateVotes = async (
       epoch,
       client
     );
+    if (delegatorsByVoter) {
+      delegatorsByVoter[vote.voter.toLowerCase()] = delegators.map((wallet) => wallet.toLowerCase());
+    }
     const weights = await getContributingWeightsAtVote(
       CVX_GAUGE_VOTE_HELPER,
       proposal.author,

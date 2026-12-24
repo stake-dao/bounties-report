@@ -1,0 +1,11 @@
+{
+  "period": 1795651200,
+  "votiumScrvUsd": "290278897772146356562",
+  "distributed": "145139448886073178281",
+  "carried": "145139448886073178281",
+  "fromBlock": 26495642,
+  "toBlock": 26534240,
+  "sourceTxs": [
+    "0xd7562ae779bb49aaa821ccffc3c52372d363e769a19fe3b166538cb198ced373"
+  ]
+}

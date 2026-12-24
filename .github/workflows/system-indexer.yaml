@@ -2,8 +2,19 @@ name: "System: Index Delegators"
 
 on:
   workflow_dispatch:
+    inputs:
+      chain:
+        description: Snapshot registry chain ID
+        type: choice
+        options: ['1', '8453']
+        required: true
+        default: '1'
+      dispatch_id:
+        description: Maestro run identifier
+        type: string
+        default: ''
   schedule:
-    - cron: "0 0 * * 4" # Runs every Thursday at 00:00 UTC
+    - cron: "0 0 * * 4" # Fallback until the Maestro cutover
 
 env:
   NODE_OPTIONS: --use-openssl-ca
@@ -11,9 +22,24 @@ env:
 
 jobs:
   index-logs:
+    if: github.event_name != 'schedule' || vars.DELEGATION_MAESTRO_ENABLED != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        chain: ${{ github.event_name == 'schedule' && fromJSON('["1","8453"]') || fromJSON(format('[{0}]', toJSON(inputs.chain))) }}
+    concurrency: delegation-refresh-${{ github.ref }}-${{ matrix.chain }}
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      CHAIN_ID: ${{ matrix.chain }}
 
     steps:
+      - name: "dispatch_id:${{ inputs.dispatch_id || 'manual' }}"
+        run: |
+          case "$CHAIN_ID" in 1|8453) echo "Snapshot delegations on chain $CHAIN_ID" ;; *) exit 1 ;; esac
+
       - name: Distrust compromised eMudhra chains
         run: |
           sudo sed -i -e 's|^mozilla/emSign_ECC_Root_CA_-_G3.crt|!&|' -e 's|^mozilla/Comodo_AAA_Services_root.crt|!&|' /etc/ca-certificates.conf
@@ -21,45 +47,47 @@ jobs:
 
       - name: Checkout repository
         uses: actions/checkout@v4
-        env:
-          GIT_ACCESS_TOKEN: ${{ secrets.GIT_ACCESS_TOKEN }}
-
-      - name: Configure git and pull latest changes
-        run: |
-          git config --global user.name 'github-actions[bot]'
-          git config --global user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git pull origin main --rebase
-
-      - name: Setup Python
-        uses: actions/setup-python@v5
         with:
-          python-version: "3.10.13"
+          fetch-depth: 0
 
-      - name: Run vlCVX indexer
-        run: make -f automation/indexer.mk get-delegators
+      - name: Setup environment
+        uses: ./.github/actions/setup-environment
+
+      - name: Scan both delegates and verify Ethereum at the pinned block
+        run: make -f automation/indexer.mk get-delegators CI_SETUP_DONE=1
         env:
           EXPLORER_KEY: ${{ secrets.ETHERSCAN_TOKEN }}
           WEB3_ALCHEMY_API_KEY: ${{ secrets.WEB3_ALCHEMY_API_KEY }}
           ROUTEMESH_API_KEY: ${{ secrets.ROUTEMESH_API_KEY }}
 
-      - name: Commit and push changes
-        run: make -f automation/indexer.mk commit-and-push
+      - name: Publish and read back the verified pair from main
+        if: github.ref == 'refs/heads/main'
+        run: bash automation/publish-delegations.sh "$CHAIN_ID"
 
-      - name: Clean up
-        if: always()
-        run: make -f automation/indexer.mk clean
+      - name: Record result for Maestro
+        if: always() && github.event_name == 'workflow_dispatch'
+        env:
+          STATUS: ${{ job.status }}
+        run: |
+          if [ "$STATUS" != success ]; then
+            jq -n --arg reason "Delegation refresh failed on chain $CHAIN_ID" '{status:"error",reason:$reason}' > job_result.json
+          elif [ "$GITHUB_REF" = refs/heads/main ]; then
+            jq -n --arg hash "$(git rev-parse HEAD)" '{status:"executed",commitHash:$hash}' > job_result.json
+          else
+            echo '{"status":"noop","reason":"Branch rehearsal; nothing published"}' > job_result.json
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always() && github.event_name == 'workflow_dispatch'
+        with:
+          name: job-result
+          path: job_result.json
+          if-no-files-found: error
+          overwrite: true
 
       - name: Send error notification to Telegram
-        if: failure()
-        uses: appleboy/telegram-action@v1.0.1
+        if: failure() && github.ref == 'refs/heads/main' && !inputs.dispatch_id
+        uses: ./.github/actions/notify-failure
         with:
-          to: -1002354704686
-          token: ${{ secrets.TG_API_KEY_BOT_ERROR }}
-          format: html
-          message: |
-            ❌ <b>Workflow failed</b>
-            • <b>Workflow:</b> ${{ github.workflow }}
-            • <b>Job:</b> index-logs
-            • <b>Trigger:</b> ${{ github.event_name }}
-            • <b>Status:</b> ${{ job.status }}
-            📋 <a href="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}">View workflow logs</a>
+          workflow_name: Snapshot delegations on chain ${{ matrix.chain }}
+          telegram_token: ${{ secrets.TG_API_KEY_BOT_ERROR }}

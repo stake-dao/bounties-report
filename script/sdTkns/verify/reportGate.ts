@@ -230,14 +230,23 @@ function readCsvRows(period: number, protocol: ReportProtocol, includeOtherLanes
 
 type RootGauges = Partial<Record<ReportProtocol, Map<string, string>>>;
 
+function recordUnique(map: Map<string, string>, key: string, address: string) {
+  if (!key || !address) return;
+  const previous = map.get(key);
+  map.set(key, previous === undefined || previous === address ? address : "");
+}
+
 function rootGaugeMap(period: number, protocol: ReportProtocol, rows: CsvRow[], roots?: RootGauges): Map<string, string> {
-  // claimed_bounties.json records the L2 root gauge; the CSV reports the child gauge.
-  // The vlCVX report (cvx.csv) lists gauges by root address under the same name, so it
-  // resolves root -> child by name. A gauge with no Convex-side claim this week is
-  // missing from the current cvx.csv, so the trailing four weeks are consulted too,
-  // the current period taking precedence.
-  const actualByName = new Map(rows.map((row) => [row.gaugeName, row.gauge]));
-  const mapping = new Map(roots?.[protocol]);
+  // Match the generator: only an explicit root → child pair changes an address.
+  // Different pools can have identical truncated display names.
+  const addresses = roots?.[protocol];
+  if (addresses) return addresses;
+
+  // Offline historical checks lack the address book. Only infer unambiguous
+  // pairs from the current and four preceding Convex reports.
+  const actualByName = new Map<string, string>();
+  for (const { gaugeName, gauge } of rows) recordUnique(actualByName, gaugeName, gauge);
+  const rootByName = new Map<string, string>();
   for (const back of [0, 1, 2, 3, 4]) {
     const auxiliary = path.join(
       REPORTS_DIR,
@@ -253,11 +262,15 @@ function rootGaugeMap(period: number, protocol: ReportProtocol, rows: CsvRow[], 
     for (const row of parsed) {
       const name = (row["Gauge Name"] ?? "").trim().toLowerCase();
       const root = lc(row["Gauge Address"] ?? "");
-      const actual = actualByName.get(name);
-      if (root && actual && !mapping.has(root)) mapping.set(root, actual);
+      recordUnique(rootByName, name, root);
     }
   }
-  return mapping;
+  const mapping = new Map<string, string>();
+  for (const [name, root] of rootByName) {
+    const actual = actualByName.get(name);
+    if (actual) recordUnique(mapping, root, actual);
+  }
+  return new Map([...mapping].filter(([, actual]) => actual));
 }
 
 function publishedCompletion(period: number, protocol: ReportProtocol): GuardCompletion | undefined {

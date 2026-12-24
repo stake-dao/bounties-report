@@ -58,6 +58,7 @@ it.each([
   ["HTTP 503", () => response({}, 503)],
   ["API rate limit", () => response({ status: "0", message: "NOTOK", result: "Max rate limit reached" })],
   ["documented query timeout", () => response({ status: "0", message: "NOTOK", result: "Unexpected err, timeout occurred or server too busy. Please try again later" })],
+  ["Base timeout in message", () => response({ status: "0", message: "Unexpected error, timeout or server too busy. Please try again later", result: null })],
 ])("retries %s and preserves the successful result", async (_name, failure) => {
   const starts: number[] = [];
   fetcher.mockImplementationOnce(async () => { starts.push(Date.now()); return failure(); })

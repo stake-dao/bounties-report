@@ -45,7 +45,15 @@ every INDIVIDUALLY routed leg (pooled legs never appear in it) and writes:
 
 - `claimed_bounties_convex.json` — the tokens actually claimed;
 - `forwarders_voted_rewards.json` — each user's `{ amountWei, usd }`
-  attribution, already reconciled against the claimed amounts.
+  attribution, already reconciled against the claimed amounts;
+- `votium_verification.json` — the claim scan blocks, price quotes, complete
+  selected Curve and FXN Llama rounds, proposal metadata, active delegator
+  lists and resolved token metadata used to reproduce that attribution.
+  The evidence is written first, in the same period's `votium/` directory.
+  The producer prices claims from DefiLlama's historical series, queried as of
+  15 minutes before the price fetch. It saves the timestamp and price of each
+  returned observation. Missing or invalid quotes stop generation; live prices
+  cannot substitute for them. Past periods are not backfilled.
 
 `3_merkles/createCombinedMerkle.ts` pays those legs as RAW TOKEN leaves in
 the Thursday voters merkle (curve/mainnet pass, claim weeks only) via
@@ -64,8 +72,9 @@ The payout path is deliberately strict:
 - reward symbols must resolve to canonical Ethereum token addresses;
 - only entries with a positive claimed `amountWei` are payable, and allocated
   token totals cannot exceed the claimed totals (re-validated at merkle time);
-- wallets whose total attributed value is below $1 are not paid raw leaves;
-  their value stays with the pool and settles through the Tuesday pot;
+- the $1 wallet minimum uses the sum of per-token realized USD values **after
+  the claim cap**, each floored to USD micros from the attribution file;
+  below-minimum value stays with the pool and settles through the Tuesday pot;
 - the withdrawal instruction is written only after every merkle output
   landed, so a half-finished run cannot describe unpublished leaves.
 

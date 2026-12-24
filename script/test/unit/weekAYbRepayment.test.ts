@@ -31,7 +31,7 @@ const baseProposal = {
 vi.mock("../../utils/snapshot", () => ({
   getProposal: async (id: string) => ({ ...baseProposal, id }),
   getVoters: async () => [
-    { voter: DELEGATION_ADDRESS, choice: { "2": 1 }, vp: 0 },
+    { voter: DELEGATION_ADDRESS, choice: { "2": 1 }, vp: 1000 },
   ],
   getVotingPower: async () => ({ [DELEGATION_ADDRESS.toLowerCase()]: 1000 }),
   formatVotingPowerResult: (
@@ -58,6 +58,7 @@ vi.mock("../../utils/utils", async (importOriginal) => {
 });
 
 vi.mock("../../utils/cacheUtils", () => ({
+  checkDelegationPair: vi.fn(),
   processAllDelegators: async () => [DELEGATOR_1, DELEGATOR_2],
 }));
 
@@ -78,7 +79,6 @@ describe("week-A YB repayment", () => {
       SDCRV_SPACE,
       [],
       { [GAUGE_B]: 50 },
-      { total_vp: 1 },
       { total_vp: 1 }
     );
 
@@ -98,7 +98,6 @@ describe("week-A YB repayment", () => {
       SDCRV_SPACE,
       [],
       { [GAUGE_B]: 50 },
-      { total_vp: 1 },
       { total_vp: 1 }
     );
 

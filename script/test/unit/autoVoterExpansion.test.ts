@@ -1,6 +1,6 @@
 /**
  * Regression tests for addVotersFromAutoVoter reading auto-voter registrations
- * at the proposal end block. The multicall's blockNumber must be a bigint:
+ * at the proposal end block outside sdCRV. The multicall's blockNumber must be a bigint:
  * viem silently ignores a JS number and reads latest state instead, which paid
  * nobody for gauges whose only voter re-registered after the vote closed
  * (2026-08-04 sdCRV surplus incident).
@@ -59,7 +59,7 @@ const proposal = {
   created: 1784170674,
   snapshot: "25542094",
   strategies: [],
-  space: { id: "sdcrv.eth" },
+  space: { id: "sdfxn.eth" },
 };
 
 const addressesPerChoice = {
@@ -81,10 +81,11 @@ describe("addVotersFromAutoVoter end-block reads", () => {
 
   it("queries auto-voter weights at the proposal end block as a bigint", async () => {
     await addVotersFromAutoVoter(
-      "sdcrv.eth",
+      proposal.space.id,
       proposal,
       [autoVoter],
-      addressesPerChoice
+      addressesPerChoice,
+      [autoVoter],
     );
 
     expect(capturedBlockNumbers).toHaveLength(1);
@@ -94,10 +95,11 @@ describe("addVotersFromAutoVoter end-block reads", () => {
 
   it("expands the delegator with their registered weights", async () => {
     const voters = await addVotersFromAutoVoter(
-      "sdcrv.eth",
+      proposal.space.id,
       proposal,
       [autoVoter],
-      addressesPerChoice
+      addressesPerChoice,
+      [autoVoter],
     );
 
     const expanded = voters.find(
@@ -118,7 +120,7 @@ describe("addVotersFromAutoVoter end-block reads", () => {
     resolvedEndBlock = 0;
 
     await expect(
-      addVotersFromAutoVoter("sdcrv.eth", proposal, [autoVoter], addressesPerChoice)
+      addVotersFromAutoVoter(proposal.space.id, proposal, [autoVoter], addressesPerChoice, [autoVoter])
     ).rejects.toThrow(/end block/i);
   });
 });

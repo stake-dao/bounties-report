@@ -1,0 +1,87 @@
+import fs from "fs";
+import path from "path";
+
+interface VotiumPriceEvidence {
+  source: "defillama";
+  fetchedAt: number;
+  timestamp: number;
+  price: string;
+  priceMicros: string;
+}
+
+export interface VotiumRoundEvidence {
+  url: string;
+  fetchedAt: number;
+  data: unknown;
+  proposalId: string;
+  proposalEnd: number;
+  /** The proposal's vlCVX snapshot epoch, not the registry currentEpoch. */
+  epoch: number;
+  /** The full active set per expanded delegate, in enumeration order including zero-VP wallets. */
+  delegators: Record<string, string[]>;
+}
+
+export interface VotiumVerification {
+  schemaVersion: 1;
+  period: number;
+  generatedAt: number;
+  claimWindow: { fromBlock: string; toBlock: string };
+  prices: Record<string, VotiumPriceEvidence>;
+  rounds: { curve: VotiumRoundEvidence; fxn: VotiumRoundEvidence };
+  tokens: Record<string, { address: string; decimals: number }>;
+}
+
+/** Use the historical series itself. Live and fallback quotes may not exist in it. */
+export async function fetchVotiumPrices(tokens: string[]): Promise<VotiumVerification["prices"]> {
+  if (!tokens.length) return {};
+  const fetchedAt = Math.floor(Date.now() / 1000);
+  // Give the historical series time to ingest prices before selecting a quote.
+  const asOf = fetchedAt - 15 * 60;
+  const keys = tokens.map((token) => `ethereum:${token}`);
+  const response = await fetch(`https://coins.llama.fi/prices/historical/${asOf}/${keys.join(",")}?searchWidth=4h`, {
+    signal: AbortSignal.timeout(15_000), redirect: "error", cache: "no-store",
+  });
+  if (!response.ok) throw new Error(`DefiLlama historical Votium prices: HTTP ${response.status}`);
+  const { coins } = await response.json() as { coins?: Record<string, { price: number; timestamp: number }> };
+  return Object.fromEntries(tokens.map((token, index) => {
+    const quote = coins?.[keys[index]];
+    const micros = Math.floor((quote?.price ?? 0) * 1_000_000);
+    if (!quote || typeof quote.price !== "number" || !Number.isSafeInteger(micros) || micros <= 0 ||
+        !Number.isSafeInteger(quote.timestamp) || quote.timestamp > fetchedAt || quote.timestamp < fetchedAt - 14_400) {
+      throw new Error(`Missing or invalid historical Votium price for ${token}`);
+    }
+    return [token, {
+      source: "defillama", fetchedAt, timestamp: quote.timestamp,
+      price: String(quote.price), priceMicros: String(micros),
+    }];
+  }));
+}
+
+/** Both files belong to one run. Invalidate before any required source reads. */
+export function invalidateVotiumVerification(outputDir: string): void {
+  for (const file of ["forwarders_voted_rewards.json", "votium_verification.json"]) {
+    fs.rmSync(path.join(outputDir, file), { force: true });
+  }
+}
+
+/** Never expose rewards without their generation-time evidence. */
+export function publishVotiumVerification(
+  outputDir: string,
+  evidence: VotiumVerification,
+  serializedRewards: string
+): void {
+  try {
+    // Standard JSON preserves the full provider response, including arrays.
+    fs.writeFileSync(
+      path.join(outputDir, "votium_verification.json"),
+      JSON.stringify(evidence, null, 2)
+    );
+    fs.writeFileSync(
+      path.join(outputDir, "forwarders_voted_rewards.json"),
+      serializedRewards
+    );
+  } catch (error) {
+    invalidateVotiumVerification(outputDir);
+    throw error;
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "curve": {
+    "0": {
+      "rewardToken": "0x01791F726B4103694969820be083196cC7c045fF",
+      "amount": "100069319234795732992"
+    },
+    "1": {
+      "rewardToken": "0x04ACaF8D2865c0714F79da09645C13FD2888977f",
+      "amount": "306820340435365527552"
+    },
+    "2": {
+      "rewardToken": "0x419905009e4656fdC02418C7Df35B1E61Ed5F726",
+      "amount": "1849587217533710630912"
+    },
+    "3": {
+      "rewardToken": "0x4e3FBD56CD56c3e72c1403e103b45Db9da5B9D2B",
+      "amount": "109711786555477500237"
+    },
+    "4": {
+      "rewardToken": "0x6440f144b7e50D6a8439336510312d2F54beB01D",
+      "amount": "271289264545767194624"
+    },
+    "5": {
+      "rewardToken": "0x865377367054516e17014CcdED1e7d814EDC9ce4",
+      "amount": "8195762052157461504"
+    },
+    "6": {
+      "rewardToken": "0xD0a32F6d4850F9D6DF7d4F8f84af1Fcd3Cf993CC",
+      "amount": "18212804560349913088"
+    }
+  },
+  "fxn": {
+    "0": {
+      "rewardToken": "0x365AccFCa291e7D3914637ABf1F7635dB165Bb09",
+      "amount": "9189713277949220864"
+    },
+    "1": {
+      "rewardToken": "0x4e3FBD56CD56c3e72c1403e103b45Db9da5B9D2B",
+      "amount": "279972931036533972659"
+    }
+  }
+}

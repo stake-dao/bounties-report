@@ -8,7 +8,8 @@
 import { describe, it, expect, vi } from "vitest";
 import { formatUnits } from "viem";
 import { BigNumber } from "ethers";
-import { DELEGATION_ADDRESS, SD_CRV, SDCRV_SPACE } from "../../utils/constants";
+import { DELEGATION_ADDRESS, SD_CRV, SDCRV_SPACE, SDFXN_SPACE } from "../../utils/constants";
+import { checkDelegationPair } from "../../utils/cacheUtils";
 
 const mocks = vi.hoisted(() => ({
   getAllAccountClaimedSinceLastFreeze: vi.fn(async () => ({})),
@@ -38,7 +39,7 @@ const proposal = {
 vi.mock("../../utils/snapshot", () => ({
   getProposal: async () => proposal,
   getVoters: async () => [
-    { voter: DELEGATION_ADDRESS, choice: { "2": 1 }, vp: 0 },
+    { voter: DELEGATION_ADDRESS, choice: { "2": 1 }, vp: 1000 },
   ],
   getVotingPower: async () => ({ [DELEGATION_ADDRESS.toLowerCase()]: 1000 }),
   formatVotingPowerResult: (
@@ -72,6 +73,7 @@ vi.mock("../../utils/utils", async (importOriginal) => {
 });
 
 vi.mock("../../utils/cacheUtils", () => ({
+  checkDelegationPair: vi.fn(),
   processAllDelegators: async () => [DELEGATOR_1, DELEGATOR_2],
 }));
 
@@ -84,12 +86,18 @@ const leafAmount = (merkle: any, address: string): number => {
 };
 
 describe("createMultiMerkle zero-vp gauge fallback", () => {
+  it.each([SDCRV_SPACE, SDFXN_SPACE])("blocks %s before allocation if either cache misses proposal creation", async space => {
+    vi.mocked(checkDelegationPair).mockRejectedValueOnce(new Error("Stale AutoVoter"));
+    await expect(createMultiMerkle([proposal.id], space, [], {}, {})).rejects.toThrow("Stale AutoVoter");
+    expect(checkDelegationPair).toHaveBeenLastCalledWith("1", proposal.created);
+  });
+
   it("rejects a paid root gauge absent from proposal choices", async () => {
     const root = "0x92106dcfa053a8283213a062735649cbf0e718a2";
     await expect(createMultiMerkle(
       ["0xproposal"], SDCRV_SPACE, [],
       { [GAUGE_B]: 50, [root]: 2399.160770 },
-      { total_vp: 1 }, { total_vp: 1 },
+      { total_vp: 1 },
     )).rejects.toThrow(`Paid gauges missing from proposal choices: ${root}`);
   });
 
@@ -99,7 +107,6 @@ describe("createMultiMerkle zero-vp gauge fallback", () => {
       SDCRV_SPACE,
       [],
       { [GAUGE_A]: 100, [GAUGE_B]: 50 },
-      { total_vp: 1 },
       { total_vp: 1 }
     );
 
@@ -119,7 +126,6 @@ describe("createMultiMerkle zero-vp gauge fallback", () => {
       SDCRV_SPACE,
       [],
       { [GAUGE_B]: 50, [GAUGE_C]: 30 },
-      { total_vp: 1 },
       { total_vp: 1 }
     );
 
@@ -138,7 +144,6 @@ describe("createMultiMerkle zero-vp gauge fallback", () => {
       SDCRV_SPACE,
       [{ address: SD_CRV, merkle: {} }],
       { [GAUGE_B]: 50 },
-      { total_vp: 1 },
       { total_vp: 1 },
       {},
       undefined,

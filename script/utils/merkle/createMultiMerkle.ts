@@ -7,7 +7,7 @@ import {
   SDBAL_SPACE,
   SDCAKE_SPACE,
   SDCRV_SPACE,
-  SDFXS_SPACE,
+  SDFXN_SPACE,
   SPACE_TO_CHAIN_ID,
   SPACE_TO_NETWORK,
   SPACES_IMAGE,
@@ -29,10 +29,10 @@ import {
   getChoiceWhereExistsBribe,
   getDelegationVotingPower,
 } from "../utils";
-import { Log, MerkleStat } from "../types";
+import { Log, MerkleStat, type Proposal } from "../types";
 import MerkleTree from "merkletreejs";
 import keccak256 from "keccak256";
-import { processAllDelegators } from "../cacheUtils";
+import { checkDelegationPair, processAllDelegators } from "../cacheUtils";
 
 export interface MerkleGenerationOptions {
   readOnlyClaimCache?: boolean;
@@ -65,6 +65,21 @@ export function eligibleDelegatorCount(
   ).length - 1;
 }
 
+export async function getLegacyRewardVoters(
+  space: string,
+  proposal: Proposal,
+  addressesPerChoice: Record<string, number>,
+) {
+  const ballots = await getVoters(proposal.id, space);
+  let voters = ballots.filter(ballot => ballot.vp > 0);
+  const vps = await getVotingPower(
+    proposal, voters.map(voter => voter.voter), SPACE_TO_CHAIN_ID[space], false, 10, 1000,
+  );
+  voters = formatVotingPowerResult(voters, vps);
+  voters = await addVotersFromAutoVoter(space, proposal, voters, addressesPerChoice, ballots);
+  return voters.filter(voter => voter.voter.toLowerCase() !== AUTO_VOTER_DELEGATION_ADDRESS.toLowerCase());
+}
+
 /**
  * Creates a merkle tree for token distribution based on voting results
  *
@@ -72,7 +87,6 @@ export function eligibleDelegatorCount(
  * @param space - Snapshot space (e.g., 'sdcrv.eth')
  * @param lastMerkles - Previous merkle trees for unclaimed rewards carry-over
  * @param csvResult - Distribution amounts per gauge from CSV
- * @param sdFXSWorkingData - Working supply data for sdFXS APR calculation
  * @param sdCakeWorkingData - Working supply data for sdCAKE APR calculation
  * @param additionalDelegatorRewards - Extra rewards for delegators
  * @param overrideTokenAddress - Optional: distribute a different token (for raw tokens)
@@ -83,7 +97,6 @@ export const createMultiMerkle = async (
   space: string,
   lastMerkles: any,
   csvResult: any,
-  sdFXSWorkingData: any,
   sdCakeWorkingData: any,
   additionalDelegatorRewards: Record<string, number> = {},
   overrideTokenAddress?: string,
@@ -97,6 +110,9 @@ export const createMultiMerkle = async (
   for (const id of ids) {
     // Get the proposal to find the create timestamp
     const proposal = await getProposal(id);
+    if (space === SDCRV_SPACE || space === SDFXN_SPACE) {
+      await checkDelegationPair(SPACE_TO_CHAIN_ID[space], proposal.created);
+    }
 
     // Extract address per choice
     // The address will be only the strat of the address
@@ -108,33 +124,7 @@ export const createMultiMerkle = async (
     const addressesPerChoice: Record<string, ChoiceBribe> =
       getChoiceWhereExistsBribe(allAddressesPerChoice, csvResult);
 
-    // Here, we should have delegation voter + all other voters
-    // Object with vp property
-    let voters = await getVoters(id);
-    const vps = await getVotingPower(
-      proposal,
-      voters.map((v) => v.voter),
-      SPACE_TO_CHAIN_ID[space],
-      false,
-      10,
-      1000
-    );
-
-    voters = formatVotingPowerResult(voters, vps);
-
-    voters = await addVotersFromAutoVoter(
-      space,
-      proposal,
-      voters,
-      allAddressesPerChoice
-    );
-
-    // Should be already done but remove the autovoter address again to be sure
-    voters = voters.filter(
-      (voter) =>
-        voter.voter.toLowerCase() !==
-        AUTO_VOTER_DELEGATION_ADDRESS.toLowerCase()
-    );
+    const voters = await getLegacyRewardVoters(space, proposal, allAddressesPerChoice);
 
     const delegators = await processAllDelegators(
       space,
@@ -487,19 +477,13 @@ export const createMultiMerkle = async (
   if (aprs.length > 0) {
     const sumRewards = aprs.reduce((acc, aprData) => acc + aprData.amount, 0);
 
-    if (space == SDFXS_SPACE) {
-      apr = (sumRewards / sdFXSWorkingData.total_vp) * 52 * 100;
-    } else if (space === SDCAKE_SPACE) {
+    if (space === SDCAKE_SPACE) {
       apr = (sumRewards / sdCakeWorkingData.total_vp) * 26 * 100;
     } else {
       const vpAverage =
         aprs.reduce((acc, aprData) => acc + aprData.vp, 0) / aprs.length;
       apr = (sumRewards / vpAverage) * 52 * 100;
     }
-  }
-
-  if (space === SDFXS_SPACE) {
-    apr *= 4;
   }
 
   return {

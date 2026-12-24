@@ -1,0 +1,780 @@
+{
+  "carryIn": {},
+  "chainId": 1,
+  "checkRunAttempt": "1",
+  "checkRunId": "49019276209",
+  "checkedBlock": 26616387,
+  "checkedBlockHash": "0x79f881f31d9b4921c02bf54a9dabff0dea13585cad59e43a622e2f8b4635661d",
+  "confirmations": 12,
+  "delegated": {},
+  "epoch": 1796860800,
+  "excluded": [],
+  "expected": {
+    "0x01791f726b4103694969820be083196cc7c045ff": "3624689031873530682131",
+    "0x04acaf8d2865c0714f79da09645c13fd2888977f": "11032954095165036745000",
+    "0x4e3fbd56cd56c3e72c1403e103b45db9da5b9d2b": "68226179454018838449",
+    "0x501ebf66d76a96d4fb26ccead42957653e16b8b8": "212378716",
+    "0x856c4efb76c1d1ae02e20ceb03a2a6a08b0b8dc3": "122410674397002643",
+    "0x865377367054516e17014ccded1e7d814edc9ce4": "197014770756140170263",
+    "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": "13342840936",
+    "0xb1c2db5d6ca03fce73dbd304d320bf76c55ae1b1": "1365085270380335017437",
+    "0xd533a949740bb3306d119cc777fa900ba034cd52": "8442955777150791749348",
+    "0xdbdb4d16eda451d0503b854cf79d55697f90c8df": "587691018316166435648",
+    "0xf4c13d631450de6b12a19829e37c8e2826891dc4": "180734586630870179360"
+  },
+  "fromBlock": 26596070,
+  "guardCommit": "c1ba1f980d4e5e07c7f168410de9cf172d5a2c5c",
+  "inventoryBoundary": 26583881,
+  "inventoryBoundaryHash": "0x7aceb9caa73511e01b7db8959e505a612d87159fb4555f2a66742a21adc9cf0f",
+  "laneId": "0xbfd0de0506324efd10b243ea8db0915acf69b162b5c81651b2ea2dcc494e4d97",
+  "nativeConverted": "152576993614722568308114",
+  "nativeFunded": "8442955777150791749348",
+  "pipelineRun": "crv-swaps-guard:1796860800:47b9456e-3f22-4894-ba71-a1ac19cec547",
+  "protocol": "curve",
+  "purged": {},
+  "remaining": {},
+  "remainingReasons": {},
+  "schema": 1,
+  "sdDelivered": "284011118738714679669197",
+  "sdProduced": "284011118738714679669197",
+  "sdPulled": "0",
+  "sold": {
+    "0x01791f726b4103694969820be083196cc7c045ff": "3624689031873530682131",
+    "0x04acaf8d2865c0714f79da09645c13fd2888977f": "11032954095165036745000",
+    "0x4e3fbd56cd56c3e72c1403e103b45db9da5b9d2b": "68226179454018838449",
+    "0x501ebf66d76a96d4fb26ccead42957653e16b8b8": "212378716",
+    "0x856c4efb76c1d1ae02e20ceb03a2a6a08b0b8dc3": "122410674397002643",
+    "0x865377367054516e17014ccded1e7d814edc9ce4": "197014770756140170263",
+    "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": "13342840936",
+    "0xb1c2db5d6ca03fce73dbd304d320bf76c55ae1b1": "1365085270380335017437",
+    "0xdbdb4d16eda451d0503b854cf79d55697f90c8df": "587691018316166435648",
+    "0xf4c13d631450de6b12a19829e37c8e2826891dc4": "180734586630870179360"
+  },
+  "sourceCommit": "eff91a0c84545cd5b29164cd21d6a82989531604",
+  "sourceDigest": "0xc302e7a8eb082c5b1789bd1c5dff6e2b224324cef6ce8d07cf25781ac1b5c8d7",
+  "sources": {
+    "votemarket_v2": {
+      "digest": "0x3c060c31ffb2feec3ecabc452f06a8e35d5d5b36b166689b233aa2f4a9c5718a",
+      "path": "weekly-bounties/1796860800/votemarket-v2/claimed_bounties.json"
+    }
+  },
+  "strict": false,
+  "transactions": [
+    {
+      "blockHash": "0xc2e0dfb6cd22107137f2665067d95327253581468c1779bf2cecae6b6be271b5",
+      "blockNumber": 26602659,
+      "hash": "0x1d91b99b30d1447ce53537b24943459658d59243b060901296f48614168960af",
+      "logIndices": [
+        614,
+        615,
+        616,
+        617,
+        619,
+        624,
+        626,
+        630,
+        634,
+        640,
+        645,
+        656,
+        660,
+        664,
+        668,
+        670,
+        672,
+        676,
+        677,
+        678,
+        679,
+        680,
+        682,
+        683
+      ],
+      "nativeBought": "10932563535605697994806",
+      "nativeConverted": "11535631807052540534838",
+      "nativeFunded": "603068271446842540032",
+      "sdDelivered": "21875638954451276189376",
+      "sdProduced": "21875638954451276189376",
+      "sdPulled": "0",
+      "sold": {
+        "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": "1421917054"
+      },
+      "swaps": [
+        {
+          "amountIn": "1421917054",
+          "amountOut": "10932563535605697994806",
+          "logIndex": 677,
+          "sellToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+        }
+      ]
+    },
+    {
+      "blockHash": "0x91980ace93805c993eb48349b9ec3e15676c90fbc866ea71afadeaa86dda1ad6",
+      "blockNumber": 26603567,
+      "hash": "0x12756faf9fee93629b7602bf7b2b1783f20f6f9a259c60a1ff786669db4c8b97",
+      "logIndices": [
+        124,
+        125,
+        126,
+        127,
+        128,
+        129,
+        135,
+        154,
+        159,
+        167,
+        170,
+        174,
+        175,
+        176,
+        177,
+        178,
+        180,
+        181
+      ],
+      "nativeBought": "11088475341493673506119",
+      "nativeConverted": "11691543611290158216519",
+      "nativeFunded": "603068269796484710400",
+      "sdDelivered": "21894340271549907780951",
+      "sdProduced": "21894340271549907780951",
+      "sdPulled": "0",
+      "sold": {
+        "0x04acaf8d2865c0714f79da09645c13fd2888977f": "8540432265351327121408"
+      },
+      "swaps": [
+        {
+          "amountIn": "8540432265351327121408",
+          "amountOut": "11088475341493673506119",
+          "logIndex": 175,
+          "sellToken": "0x04acaf8d2865c0714f79da09645c13fd2888977f"
+        }
+      ]
+    },
+    {
+      "blockHash": "0xff385737fda287ac5458e191bd8eced96fc26ad730036378d70713e598596faf",
+      "blockNumber": 26604470,
+      "hash": "0x8b408014736cc21a52c22002a7c5b1e607be0dd215bc32be8af2948b62498489",
+      "logIndices": [
+        129,
+        130,
+        131,
+        132,
+        133,
+        140,
+        142,
+        143,
+        144,
+        145,
+        146,
+        147,
+        148,
+        149,
+        151,
+        152
+      ],
+      "nativeBought": "10661859519520410650750",
+      "nativeConverted": "11756742552066660845694",
+      "nativeFunded": "1094883032546250194944",
+      "sdDelivered": "21837278387486764321751",
+      "sdProduced": "21837278387486764321751",
+      "sdPulled": "0",
+      "sold": {
+        "0xb1c2db5d6ca03fce73dbd304d320bf76c55ae1b1": "1365085270380335017437"
+      },
+      "swaps": [
+        {
+          "amountIn": "1365085270380335017437",
+          "amountOut": "10661859519520410650750",
+          "logIndex": 146,
+          "sellToken": "0xb1c2db5d6ca03fce73dbd304d320bf76c55ae1b1"
+        }
+      ]
+    },
+    {
+      "blockHash": "0x173942be566392c2b61796e15794d3252dbc25bc189eed993c3a6eba8809a3c0",
+      "blockNumber": 26605385,
+      "hash": "0xfbf3b486c970105c67bb859ef1fa9e3948b8caebda9986be343fe66d59441388",
+      "logIndices": [
+        106,
+        107,
+        108,
+        109,
+        110,
+        111,
+        116,
+        119,
+        123,
+        124,
+        125,
+        126,
+        127,
+        128,
+        137,
+        140,
+        144,
+        145,
+        146,
+        147,
+        148,
+        149,
+        150,
+        156,
+        158,
+        159,
+        160,
+        161,
+        162,
+        163,
+        164,
+        165,
+        167,
+        168
+      ],
+      "nativeBought": "9915806894250237747987",
+      "nativeConverted": "11765740116249474360083",
+      "nativeFunded": "1849933221999236612096",
+      "sdDelivered": "21811619078489390448916",
+      "sdProduced": "21811619078489390448916",
+      "sdPulled": "0",
+      "sold": {
+        "0x01791f726b4103694969820be083196cc7c045ff": "3624689031873530682131",
+        "0x501ebf66d76a96d4fb26ccead42957653e16b8b8": "212378716",
+        "0xdbdb4d16eda451d0503b854cf79d55697f90c8df": "587691018316166435648"
+      },
+      "swaps": [
+        {
+          "amountIn": "3624689031873530682131",
+          "amountOut": "1758168454420722188288",
+          "logIndex": 124,
+          "sellToken": "0x01791f726b4103694969820be083196cc7c045ff"
+        },
+        {
+          "amountIn": "212378716",
+          "amountOut": "1691709102649643180774",
+          "logIndex": 145,
+          "sellToken": "0x501ebf66d76a96d4fb26ccead42957653e16b8b8"
+        },
+        {
+          "amountIn": "587691018316166435648",
+          "amountOut": "6465929337179872378925",
+          "logIndex": 162,
+          "sellToken": "0xdbdb4d16eda451d0503b854cf79d55697f90c8df"
+        }
+      ]
+    },
+    {
+      "blockHash": "0x984e62f6cd9cb13d3712cb514a98a9069d4680c16f2767dd686c8dd7f504e526",
+      "blockNumber": 26606296,
+      "hash": "0x4baa4d901b352b2af3149036ba1c6031b6d1adcfb857fb82de8216f7e1bed54c",
+      "logIndices": [
+        339,
+        340,
+        341,
+        342,
+        343,
+        349,
+        352,
+        356,
+        357,
+        358,
+        359,
+        360,
+        361,
+        370,
+        373,
+        377,
+        378,
+        379,
+        380,
+        381,
+        382,
+        383,
+        384,
+        392,
+        394,
+        396,
+        398,
+        399,
+        400,
+        401,
+        402,
+        403,
+        404,
+        405,
+        407,
+        408
+      ],
+      "nativeBought": "4325655026646257162624",
+      "nativeConverted": "8617658008008234854500",
+      "nativeFunded": "4292002981361977691876",
+      "sdDelivered": "16124790553649669516416",
+      "sdProduced": "16124790553649669516416",
+      "sdPulled": "0",
+      "sold": {
+        "0x856c4efb76c1d1ae02e20ceb03a2a6a08b0b8dc3": "122410674397002643",
+        "0x865377367054516e17014ccded1e7d814edc9ce4": "197014770756140170263",
+        "0xf4c13d631450de6b12a19829e37c8e2826891dc4": "180734586630870179360"
+      },
+      "swaps": [
+        {
+          "amountIn": "122410674397002643",
+          "amountOut": "1392208306060776867552",
+          "logIndex": 357,
+          "sellToken": "0x856c4efb76c1d1ae02e20ceb03a2a6a08b0b8dc3"
+        },
+        {
+          "amountIn": "197014770756140170263",
+          "amountOut": "1527226214384723396811",
+          "logIndex": 378,
+          "sellToken": "0x865377367054516e17014ccded1e7d814edc9ce4"
+        },
+        {
+          "amountIn": "180734586630870179360",
+          "amountOut": "1406220506200756898261",
+          "logIndex": 402,
+          "sellToken": "0xf4c13d631450de6b12a19829e37c8e2826891dc4"
+        }
+      ]
+    },
+    {
+      "blockHash": "0xaaf6cec144a90fcfb4f1a6999a0a9e689a2560058ae4634c020c22d2bc3f7e40",
+      "blockNumber": 26607215,
+      "hash": "0xd30b02c29f4641e68a2542d5584e2ef5b1baf07e874e66c5f12cbd0dc7ce1437",
+      "logIndices": [
+        116,
+        117,
+        118,
+        119,
+        120,
+        121,
+        124,
+        128,
+        129,
+        130,
+        131,
+        132,
+        134,
+        135
+      ],
+      "nativeBought": "457306190766235796683",
+      "nativeConverted": "457306190766235796683",
+      "nativeFunded": "0",
+      "sdDelivered": "856940083986883856151",
+      "sdProduced": "856940083986883856151",
+      "sdPulled": "0",
+      "sold": {
+        "0x4e3fbd56cd56c3e72c1403e103b45db9da5b9d2b": "68226179454018838449"
+      },
+      "swaps": [
+        {
+          "amountIn": "68226179454018838449",
+          "amountOut": "457306190766235796683",
+          "logIndex": 129,
+          "sellToken": "0x4e3fbd56cd56c3e72c1403e103b45db9da5b9d2b"
+        }
+      ]
+    },
+    {
+      "blockHash": "0x07cba9c616df341132c33457570600fb48f67c1cdd2f0616ac12e72597a99f86",
+      "blockNumber": 26608125,
+      "hash": "0x69629187cd5dd7fefd8e0686dcdbc43d2a29eb1cecadbd6bbb32327233c63480",
+      "logIndices": [
+        126,
+        127,
+        128,
+        131,
+        135,
+        138,
+        142,
+        143,
+        144,
+        145,
+        146,
+        148,
+        149
+      ],
+      "nativeBought": "11095154740479749752942",
+      "nativeConverted": "11095154740479749752942",
+      "nativeFunded": "0",
+      "sdDelivered": "21020436327806013887119",
+      "sdProduced": "21020436327806013887119",
+      "sdPulled": "0",
+      "sold": {
+        "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": "1421917054"
+      },
+      "swaps": [
+        {
+          "amountIn": "1421917054",
+          "amountOut": "11095154740479749752942",
+          "logIndex": 143,
+          "sellToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+        }
+      ]
+    },
+    {
+      "blockHash": "0xa48aab90a17a44e4ff078acad393c69be9183f9f61b984adf68fdd55a3bde14e",
+      "blockNumber": 26609040,
+      "hash": "0x2a5dce7849dd502463e8f5f8bada8f10d026d1db36b9b98b6543090b79e7cc58",
+      "logIndices": [
+        410,
+        411,
+        412,
+        413,
+        424,
+        427,
+        431,
+        432,
+        433,
+        434,
+        435,
+        437,
+        438
+      ],
+      "nativeBought": "3259627874732281674207",
+      "nativeConverted": "3259627874732281674207",
+      "nativeFunded": "0",
+      "sdDelivered": "6090561750568146427951",
+      "sdProduced": "6090561750568146427951",
+      "sdPulled": "0",
+      "sold": {
+        "0x04acaf8d2865c0714f79da09645c13fd2888977f": "2492521829813709623592"
+      },
+      "swaps": [
+        {
+          "amountIn": "2492521829813709623592",
+          "amountOut": "3259627874732281674207",
+          "logIndex": 432,
+          "sellToken": "0x04acaf8d2865c0714f79da09645c13fd2888977f"
+        }
+      ]
+    },
+    {
+      "blockHash": "0xc3681c06e5eaa7231f15736a33e9683927030984b765c82fb508893aaa0547da",
+      "blockNumber": 26609948,
+      "hash": "0x970b7ce79af3b4fa5922ee053e9edb517743ecbaf54101a4d6b9c8d18af1ac63",
+      "logIndices": [
+        644,
+        645,
+        646,
+        649,
+        656,
+        658,
+        659,
+        660,
+        661,
+        662,
+        663,
+        664,
+        665,
+        667,
+        668
+      ],
+      "nativeBought": "11096976936077020848664",
+      "nativeConverted": "11096976936077020848664",
+      "nativeFunded": "0",
+      "sdDelivered": "20636635396705519486981",
+      "sdProduced": "20636635396705519486981",
+      "sdPulled": "0",
+      "sold": {
+        "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": "1421917054"
+      },
+      "swaps": [
+        {
+          "amountIn": "1421917054",
+          "amountOut": "11096976936077020848664",
+          "logIndex": 662,
+          "sellToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+        }
+      ]
+    },
+    {
+      "blockHash": "0xa32e4d46cdbb46f53c308dfdc3c2a5fe0c17ad5aafc09f3e7b360b7514632f4e",
+      "blockNumber": 26610856,
+      "hash": "0x36a7e932abaf7cc7f9ccece756de8cc6c6403ca3c64415843d7141ef9667ff2e",
+      "logIndices": [
+        22,
+        23,
+        24,
+        28,
+        32,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        43,
+        44
+      ],
+      "nativeBought": "11062846517568993929212",
+      "nativeConverted": "11062846517568993929212",
+      "nativeFunded": "0",
+      "sdDelivered": "20529214902869018608864",
+      "sdProduced": "20529214902869018608864",
+      "sdPulled": "0",
+      "sold": {
+        "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": "1421917054"
+      },
+      "swaps": [
+        {
+          "amountIn": "1421917054",
+          "amountOut": "11062846517568993929212",
+          "logIndex": 38,
+          "sellToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+        }
+      ]
+    },
+    {
+      "blockHash": "0xe39e39722c21b1ab44a24766ddf0ad4a06ed9456f1c1c3fd5a54faeff1c7d7e7",
+      "blockNumber": 26611766,
+      "hash": "0x5948d54c10ae6e739897312c721c93e19927e71610cdff75051b3c423c4d0dc7",
+      "logIndices": [
+        302,
+        303,
+        304,
+        306,
+        310,
+        316,
+        321,
+        324,
+        330,
+        334,
+        336,
+        340,
+        341,
+        342,
+        343,
+        344,
+        346,
+        347
+      ],
+      "nativeBought": "11022796031498858223064",
+      "nativeConverted": "11022796031498858223064",
+      "nativeFunded": "0",
+      "sdDelivered": "20383445021193574320524",
+      "sdProduced": "20383445021193574320524",
+      "sdPulled": "0",
+      "sold": {
+        "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": "1421917054"
+      },
+      "swaps": [
+        {
+          "amountIn": "1421917054",
+          "amountOut": "11022796031498858223064",
+          "logIndex": 341,
+          "sellToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+        }
+      ]
+    },
+    {
+      "blockHash": "0x2e5e5a43dd6fea2e55214e5151cc55902d732452f307d3f81767ed118c8e8cb5",
+      "blockNumber": 26612679,
+      "hash": "0x0cb3aede8c735e988b58b27fc1d8f9c398e1ce7fab74df7a691fc7b0d185a912",
+      "logIndices": [
+        182,
+        183,
+        184,
+        186,
+        192,
+        197,
+        201,
+        204,
+        208,
+        209,
+        210,
+        211,
+        212,
+        214,
+        215
+      ],
+      "nativeBought": "11271534711270391596569",
+      "nativeConverted": "11271534711270391596569",
+      "nativeFunded": "0",
+      "sdDelivered": "20914698684997606629608",
+      "sdProduced": "20914698684997606629608",
+      "sdPulled": "0",
+      "sold": {
+        "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": "1421917054"
+      },
+      "swaps": [
+        {
+          "amountIn": "1421917054",
+          "amountOut": "11271534711270391596569",
+          "logIndex": 209,
+          "sellToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+        }
+      ]
+    },
+    {
+      "blockHash": "0x88e9077de43d1cdf3dd639ada302a8829d3b01eeb922f4d865ad0ebe94075b90",
+      "blockNumber": 26613590,
+      "hash": "0xbdad7c58efcc029095170d2a7330f3fbda5aaf6f5ca2e270489f42bacba25fbe",
+      "logIndices": [
+        136,
+        137,
+        138,
+        139,
+        141,
+        150,
+        153,
+        157,
+        159,
+        163,
+        164,
+        165,
+        166,
+        167,
+        169,
+        170
+      ],
+      "nativeBought": "11213649602498591190805",
+      "nativeConverted": "11213649602498591190805",
+      "nativeFunded": "0",
+      "sdDelivered": "20793249106696136115579",
+      "sdProduced": "20793249106696136115579",
+      "sdPulled": "0",
+      "sold": {
+        "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": "1421917054"
+      },
+      "swaps": [
+        {
+          "amountIn": "1421917054",
+          "amountOut": "11213649602498591190805",
+          "logIndex": 164,
+          "sellToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+        }
+      ]
+    },
+    {
+      "blockHash": "0xbbf60151c71e1444cadbff4e0fdbb584e5ca1e04cd932bb3376b4ca8dd9c69c7",
+      "blockNumber": 26614533,
+      "hash": "0xbbbca3a134e4dd6602b35354570b3084fa52539987b42ecb6ade3676e9f087c1",
+      "logIndices": [
+        204,
+        205,
+        206,
+        209,
+        211,
+        213,
+        214,
+        215,
+        216,
+        217,
+        218,
+        219,
+        220,
+        222,
+        223
+      ],
+      "nativeBought": "11277015598977618885425",
+      "nativeConverted": "11277015598977618885425",
+      "nativeFunded": "0",
+      "sdDelivered": "20641275838574277996999",
+      "sdProduced": "20641275838574277996999",
+      "sdPulled": "0",
+      "sold": {
+        "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": "1421917054"
+      },
+      "swaps": [
+        {
+          "amountIn": "1421917054",
+          "amountOut": "11277015598977618885425",
+          "logIndex": 217,
+          "sellToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+        }
+      ]
+    },
+    {
+      "blockHash": "0x213017ef7b4ff5cc6170bcef4796e6c7eea29363177c5ae0c6c278ac22c6df70",
+      "blockNumber": 26615448,
+      "hash": "0x93df28bd5b2acdc25e52bb85f94607c7f306bcde73f13c172140b1bf04bd750c",
+      "logIndices": [
+        29,
+        30,
+        31,
+        32,
+        37,
+        43,
+        49,
+        54,
+        60,
+        64,
+        68,
+        70,
+        72,
+        76,
+        77,
+        78,
+        79,
+        80,
+        82,
+        83
+      ],
+      "nativeBought": "11136764351150005793588",
+      "nativeConverted": "11136764351150005793588",
+      "nativeFunded": "0",
+      "sdDelivered": "20624880561266843902021",
+      "sdProduced": "20624880561266843902021",
+      "sdPulled": "0",
+      "sold": {
+        "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": "1421917054"
+      },
+      "swaps": [
+        {
+          "amountIn": "1421917054",
+          "amountOut": "11136764351150005793588",
+          "logIndex": 77,
+          "sellToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+        }
+      ]
+    },
+    {
+      "blockHash": "0x478678c05902c411ddfbb3b81633202a0287464458fd0fd5ffd4bd6045c82dae",
+      "blockNumber": 26616360,
+      "hash": "0x2c982baa9a589069c7ca4ec6a4066ae7204f9ecb4fee53bb740d6878f721581f",
+      "logIndices": [
+        23,
+        24,
+        25,
+        28,
+        34,
+        39,
+        42,
+        46,
+        50,
+        51,
+        52,
+        53,
+        54,
+        56,
+        57
+      ],
+      "nativeBought": "4316004965035751805321",
+      "nativeConverted": "4316004965035751805321",
+      "nativeFunded": "0",
+      "sdDelivered": "7976113818423650179990",
+      "sdProduced": "7976113818423650179990",
+      "sdPulled": "0",
+      "sold": {
+        "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": "545587450"
+      },
+      "swaps": [
+        {
+          "amountIn": "545587450",
+          "amountOut": "4316004965035751805321",
+          "logIndex": 51,
+          "sellToken": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+        }
+      ]
+    }
+  ],
+  "reportFingerprint": "dd4b403af7bd407d5ed7997c99696771d1e0bb6d374bd9a4e673e64d317a7f03",
+  "outputs": {
+    "bounties-reports/1796860800/curve.csv": "9f2f346c32bf37327f5beae669dc17ce1585cdac978f89cda7018888859be0b0",
+    "bounties-reports/1796860800/curve-attribution.json": "cc9f6888bcc4170361a2d62977ec887499034e74a2951b9ef563241012ce6cf6",
+    "bounties-reports/1796860800/raw/curve/curve.csv": null,
+    "bounties-reports/1796860800/delegation/curve.csv": null
+  }
+}
