@@ -24,12 +24,16 @@ Curve input verification assumes the atomic conversion lane; Guard weeks of eith
 
 The FXN weekly Actions job needs `GIT_ACCESS_TOKEN` with Contents read and Actions read access to the private `stake-dao/automation-guard` repository, plus the Guard Redis connection and an ACL that permits its FXN reconciliation lease and journal checks. A manual Guard check does not trigger the Maestro report step: dispatch `reports.yaml` with `protocol=fxn`, `type=weekly` and its successful `check_run_id`. Completion failures are recorded in both the job log and `job-result` artifact.
 
-## Prepare both trees before freezing claims
+## Post-freeze rebuild and verification
 
-`sdtokens-post-freeze.yaml` keeps the existing `check` and `post-freeze` stages. The coordinated Watchdog rollout uses `stage=atomic` instead. It does not freeze claims or move funds.
+`sdtokens-post-freeze.yaml` has two stages, `check` and `post-freeze`, and the order is fixed:
 
-1. Run the report gate, rebuild both sdCRV and sdFXN trees and independently reconstruct them. V7 requires the two live roots to match the carry-over trees. A frozen, stale or already applied parent stops preparation.
-2. Record `verified=true`, `postFreeze=false` and each token's exact funding ceiling. `verified` describes producer checks only. Snapshot the distribution and claims before committing; compare them with the final pushed revision, including after a rebase.
-3. In execute mode, publish `job-result/job_result.json` with the final `commitHash` and `period`. Maestro sends this run ID to both Watchdog checks. Guard needs two independent approvals before it can freeze, fund and queue the pair in one transaction.
+1. `stage=check` runs the report gate and builds a draft sdCRV and sdFXN merkle and distribution before the freeze. It does not freeze claims or move funds, and it never produces a submit-ready job result.
+2. Guard freezes claims on chain.
+3. `stage=post-freeze` regenerates the list on the frozen state (`generateMerkle.ts --log --post-freeze`), reconstructs and checks it, and exports `sdtokens-distribution.json` with `postFreeze: true` and `verified: true`. V7 requires the roots to be frozen on chain. When a `dispatch_id` is given it must start with `sdtokens-distribution-guard:<period>:`.
+4. An independent verifier (Watchdog) checks the regenerated list.
+5. Guard submits it.
 
-If a claim changes the carry-over before submission, reconcile any transaction first, then rebuild the pair. Do not reuse a previous approval. Publishing to `latest/` still requires matching active roots after the timelock.
+In execute mode, `post-freeze` snapshots the distribution and claims before committing, fails if the committed files differ from that snapshot including after a rebase, and publishes `job-result/job_result.json` with the final `commitHash` and `period`.
+
+The list is always rebuilt after the freeze; a list built while claims are open is never submitted.

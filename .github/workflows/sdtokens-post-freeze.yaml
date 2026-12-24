@@ -4,14 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       stage:
-        description: "Check a draft, verify a frozen tree, or verify live parents for atomic submission"
+        description: "Check a draft before the freeze, or rebuild and verify the list on frozen claims"
         required: true
         type: choice
         default: post-freeze
         options:
           - check
           - post-freeze
-          - atomic
       mode:
         description: "Test or execute directly"
         required: true
@@ -74,7 +73,7 @@ jobs:
           CURRENT_TIMESTAMP=$(date +%s)
           PERIOD=$(( CURRENT_TIMESTAMP / WEEK * WEEK ))
           [[ "${REQUESTED_EPOCH:-$PERIOD}" == "$PERIOD" ]] || { echo 'Epoch rollover; restart pipeline'; exit 1; }
-          if [[ "$STAGE" == atomic && -n "$DISPATCH" && "$DISPATCH" != "sdtokens-distribution-guard:${PERIOD}:"* ]]; then
+          if [[ "$STAGE" == post-freeze && -n "$DISPATCH" && "$DISPATCH" != "sdtokens-distribution-guard:${PERIOD}:"* ]]; then
             echo 'Dispatch does not match current reward epoch' >&2
             exit 1
           fi
@@ -93,12 +92,12 @@ jobs:
           PERIOD: ${{ steps.period.outputs.current }}
         run: |
           FILE="bounties-reports/${PERIOD}/sdtokens-distribution.json"
-          if [ -f "$FILE" ] && jq -e --argjson period "$PERIOD" '.period == $period and .verified == true' "$FILE" >/dev/null; then
+          if [ -f "$FILE" ] && jq -e --argjson period "$PERIOD" '.period == $period and .verified == true and .postFreeze == true' "$FILE" >/dev/null; then
             echo "reuse=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Generate pre-freeze merkle
-        if: inputs.stage == 'atomic' || (inputs.stage == 'check' && steps.existing.outputs.reuse != 'true')
+        if: inputs.stage == 'check' && steps.existing.outputs.reuse != 'true'
         run: pnpm tsx script/sdTkns/generateMerkle.ts --log
         env:
           WEB3_ALCHEMY_API_KEY: ${{ secrets.WEB3_ALCHEMY_API_KEY }}
@@ -112,7 +111,7 @@ jobs:
           ROUTEMESH_API_KEY: ${{ secrets.ROUTEMESH_API_KEY }}
 
       - name: Reconstruct sdMerkle
-        if: inputs.stage == 'post-freeze' || inputs.stage == 'atomic'
+        if: inputs.stage == 'post-freeze'
         run: pnpm tsx script/sdTkns/verify/reconstructSdMerkle.ts --period "$PERIOD"
         env:
           PERIOD: ${{ steps.period.outputs.current }}
@@ -120,13 +119,9 @@ jobs:
           ROUTEMESH_API_KEY: ${{ secrets.ROUTEMESH_API_KEY }}
 
       - name: Verify before submission
-        if: inputs.stage == 'post-freeze' || inputs.stage == 'atomic'
-        run: |
-          args=()
-          if [ "$STAGE" = atomic ]; then args+=(--atomic); fi
-          pnpm tsx script/sdTkns/verify/checkBeforeSetRoots.ts --period "$PERIOD" "${args[@]}"
+        if: inputs.stage == 'post-freeze'
+        run: pnpm tsx script/sdTkns/verify/checkBeforeSetRoots.ts --period "$PERIOD"
         env:
-          STAGE: ${{ inputs.stage }}
           PERIOD: ${{ steps.period.outputs.current }}
           WEB3_ALCHEMY_API_KEY: ${{ secrets.WEB3_ALCHEMY_API_KEY }}
           ROUTEMESH_API_KEY: ${{ secrets.ROUTEMESH_API_KEY }}
@@ -137,7 +132,7 @@ jobs:
         # verified=true can never reach the submit job unchanged. The check
         # stage only exports when it generated a fresh tree; re-exporting a
         # reused one there would downgrade `verified` to false.
-        if: inputs.stage == 'atomic' || inputs.stage == 'post-freeze' || steps.existing.outputs.reuse != 'true'
+        if: inputs.stage == 'post-freeze' || steps.existing.outputs.reuse != 'true'
         env:
           STAGE: ${{ inputs.stage }}
           WEB3_ALCHEMY_API_KEY: ${{ secrets.WEB3_ALCHEMY_API_KEY }}
@@ -145,19 +140,18 @@ jobs:
         run: |
           args=()
           if [ "$STAGE" = post-freeze ]; then args+=(--verified); fi
-          if [ "$STAGE" = atomic ]; then args+=(--atomic); fi
           pnpm tsx script/sdTkns/prepareDistribution.ts "${args[@]}"
 
       - name: Snapshot checked distribution before commit
         env:
           EPOCH: ${{ steps.period.outputs.current }}
-          IDENTITY_KIND: ${{ inputs.stage == 'atomic' && 'sdtokens-atomic' || inputs.stage == 'check' && 'sdtokens-check' || 'sdtokens-submit' }}
+          IDENTITY_KIND: ${{ inputs.stage == 'check' && 'sdtokens-check' || 'sdtokens-submit' }}
         run: pnpm tsx script/helpers/distributionIdentity.ts snapshot "$RUNNER_TEMP/distribution-snapshot.json"
 
       # IPFS mirror of the evidence the watchdog/Hypernative verify; the pin map
       # (bounties-reports/<period>/ipfs/sdtokens.json) rides the commit below.
-      - name: Pin verified evidence to IPFS
-        if: inputs.mode == 'execute' && (inputs.stage == 'post-freeze' || inputs.stage == 'atomic')
+      - name: Pin post-freeze evidence to IPFS
+        if: inputs.mode == 'execute' && inputs.stage == 'post-freeze'
         continue-on-error: true
         env:
           PINATA_JWT: ${{ secrets.PINATA_JWT }}
@@ -177,7 +171,7 @@ jobs:
             data/merkle_updates/1/0x03e34b085c52985f6a5d27243f20c84bddc01db4/0xd1b5651e55d4ceed36251c61c50c889b36f6abb5.json \
             data/merkle_updates/1/0x03e34b085c52985f6a5d27243f20c84bddc01db4/0xe19d1c837b8a1c83a56cd9165b2c0256d39653ad.json
 
-      - name: Commit distribution artifacts
+      - name: Commit verified post-freeze artifacts
         if: inputs.mode == 'execute'
         env:
           PERIOD: ${{ steps.period.outputs.current }}
@@ -186,10 +180,10 @@ jobs:
           git config --local user.name "Stake DAO Automation"
           git add "bounties-reports/${PERIOD}/" log.json data/merkle_updates/
           if git diff --cached --quiet; then
-            echo "No distribution changes to commit"
+            echo "No post-freeze changes to commit"
             exit 0
           fi
-          git commit -m "[sdTkns] Prepare the weekly distribution"
+          git commit -m "[sdTkns] post-freeze generation + reconstruction"
 
           pushed=false
           for i in 1 2 3; do
@@ -201,19 +195,19 @@ jobs:
             sleep 5
           done
           if [ "$pushed" != "true" ]; then
-            echo "::error::Unable to push distribution artifacts after 3 attempts"
+            echo "::error::Unable to push verified post-freeze artifacts after 3 attempts"
             exit 1
           fi
 
       - name: Export committed verified identity
-        if: inputs.mode == 'execute'
+        if: inputs.mode == 'execute' && inputs.stage == 'post-freeze'
         run: |
           git fetch --quiet origin main
           git merge-base --is-ancestor HEAD origin/main
           pnpm tsx script/helpers/distributionIdentity.ts export "$RUNNER_TEMP/distribution-snapshot.json"
 
       - uses: actions/upload-artifact@v4
-        if: inputs.mode == 'execute'
+        if: inputs.mode == 'execute' && inputs.stage == 'post-freeze'
         with:
           name: job-result
           path: /tmp/job_result.json

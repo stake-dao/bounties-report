@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { capture, exportIdentity } from "../../helpers/distributionIdentity";
+import { buildJobResult, capture, exportIdentity } from "../../helpers/distributionIdentity";
 
 const epoch = 1793836800;
 const revision = "b".repeat(40);
@@ -30,14 +30,30 @@ describe("distribution identity", () => {
     expect(() => capture("sdtokens-check", epoch + 604800, read)).toThrow(/epoch mismatch/);
   });
 
-  it("binds both live candidates to the checked commit and rejects stage substitutions", () => {
-    const tokens = [{ address: token, root }, { address: "0x0000000000000000000000000000000000000002", root: `0x${"22".repeat(32)}` }];
-    const data = { period: epoch, tokens, verified: true, postFreeze: false };
-    const read = (path: string) => path.endsWith("merkle.json") ? bytes([]) : bytes(data);
-    const candidate = capture("sdtokens-atomic", epoch, read);
-    expect(exportIdentity(candidate, revision, read)).toEqual({ ...candidate, revision });
-    for (const change of [{ verified: false }, { postFreeze: true }, { tokens: tokens.slice(1) }]) {
-      expect(() => capture("sdtokens-atomic", epoch, () => bytes({ ...data, ...change }))).toThrow(/live-parent/);
-    }
+  it("produces the submit job result for a sdtokens-submit identity with commitHash and period", () => {
+    const distribution = { period: epoch, tokens: [{ address: token, root }], verified: true, postFreeze: true };
+    const read = (path: string) => path.endsWith("merkle.json") ? bytes([{ claims: "frozen" }]) : bytes(distribution);
+    const snapshot = capture("sdtokens-submit", epoch, read);
+    const identity = exportIdentity(snapshot, revision, read);
+    expect(buildJobResult(identity, revision)).toEqual({
+      status: "executed",
+      commitHash: revision,
+      period: epoch,
+      outputs: { identity: JSON.stringify(identity) },
+    });
+    expect(buildJobResult(identity, revision).commitHash).toMatch(/^[\da-f]{40}$/);
+    expect(Number.isInteger(buildJobResult(identity, revision).period)).toBe(true);
+    expect(() => buildJobResult(identity, "c".repeat(40))).toThrow(/immutable/);
+    const changed = (path: string) => path.endsWith("merkle.json") ? bytes([{ claims: "changed" }]) : bytes(distribution);
+    expect(() => exportIdentity(snapshot, revision, changed)).toThrow(/changed after verification/);
+    const changedList = (path: string) => path.endsWith("merkle.json") ? bytes([{ claims: "frozen" }]) : bytes({ ...distribution, tokens: [{ address: token, root: `0x${"33".repeat(32)}` }] });
+    expect(() => exportIdentity(snapshot, revision, changedList)).toThrow(/changed after verification/);
+  });
+
+  it("never turns a check draft into a submit job result", () => {
+    const distribution = { period: epoch, tokens: [{ address: token, root }], verified: false, postFreeze: false };
+    const read = (path: string) => path.endsWith("merkle.json") ? bytes([]) : bytes(distribution);
+    const draft = capture("sdtokens-check", epoch, read);
+    expect(() => buildJobResult(exportIdentity(draft, revision, read), revision)).toThrow(/post-freeze identity/);
   });
 });
