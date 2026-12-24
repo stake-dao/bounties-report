@@ -44,15 +44,19 @@ vi.mock("../../utils/chainUtils", () => ({
   getBlockNumberByTimestamp: async () => resolvedEndBlock,
 }));
 
+const scoreRequests: any[] = [];
+
 vi.mock("axios", () => ({
   default: {
-    post: async () => ({
-      data: { result: { scores: [{ [USER]: 7093281.81 }] } },
-    }),
+    post: async (_url: string, body: any) => {
+      scoreRequests.push(body.params);
+      return { data: { result: { scores: [{ [USER]: 7093281.81 }] } } };
+    },
   },
 }));
 
-import { addVotersFromAutoVoter } from "../../utils/utils";
+import { getVotingPower } from "../../utils/snapshot";
+import { addVotersFromAutoVoter, getDelegationVotingPower } from "../../utils/utils";
 
 const proposal = {
   end: 1784642400,
@@ -122,5 +126,47 @@ describe("addVotersFromAutoVoter end-block reads", () => {
     await expect(
       addVotersFromAutoVoter(proposal.space.id, proposal, [autoVoter], addressesPerChoice, [autoVoter])
     ).rejects.toThrow(/end block/i);
+  });
+});
+
+describe("score requests", () => {
+  const boost = (sampleStep: number, removeTwavp = true) => ({
+    name: "sd-vote-boost-twavp-v4",
+    network: "1",
+    params: { sdToken: "0x01", sampleSize: 10, sampleStep, removeTwavp },
+  });
+  const delegation = (inner: object) => ({
+    name: "delegation",
+    network: "1",
+    params: { symbol: "delegated", strategies: [inner] },
+  });
+  const scoredWith = async (space: string, strategies: any[]) => {
+    const scored: any = { ...proposal, strategies, space: { id: space } };
+    scoreRequests.length = 0;
+    resolvedEndBlock = END_BLOCK;
+    await getVotingPower(scored, [USER]);
+    if (space !== "sdcrv.eth") {
+      await addVotersFromAutoVoter(space, scored, [autoVoter], addressesPerChoice, [autoVoter]);
+    }
+    await getDelegationVotingPower(scored, [USER], "1");
+    return scoreRequests.map((params) => params.strategies);
+  };
+
+  it("read every sdFXN sample at the vote block, for voters, auto-voter members and delegators", async () => {
+    const strategies = [delegation(boost(5)), boost(5)];
+    const pinned = [delegation(boost(1)), boost(1)];
+
+    expect(await scoredWith("sdfxn.eth", strategies)).toEqual([pinned, pinned, [boost(1)]]);
+    // The proposal itself is untouched.
+    expect(strategies).toEqual([delegation(boost(5)), boost(5)]);
+  });
+
+  it("keep sampling when the average is wanted, and leave other spaces as they voted", async () => {
+    const averaged = [delegation(boost(5, false)), boost(5, false)];
+    expect(await scoredWith("sdfxn.eth", averaged)).toEqual([averaged, averaged, [averaged[1]]]);
+
+    const strategies = [delegation(boost(5)), boost(5)];
+    expect(await scoredWith("sdcrv.eth", strategies)).toEqual([strategies, [strategies[1]]]);
+    expect(await scoredWith("sdbal.eth", strategies)).toEqual([strategies, strategies, [strategies[1]]]);
   });
 });
