@@ -116,6 +116,24 @@ describe("addVotersFromAutoVoter end-block reads", () => {
     ).toBe(false);
   });
 
+  it("does not count a direct voter again through the auto voter", async () => {
+    const directBallot = { voter: USER, choice: { "309": 1 }, vp: 123 };
+    const voters = await addVotersFromAutoVoter(
+      proposal.space.id,
+      proposal,
+      [autoVoter, directBallot],
+      addressesPerChoice,
+      [autoVoter, directBallot],
+    );
+
+    const directEntries = voters.filter(
+      (v: { voter: string }) => v.voter.toLowerCase() === USER,
+    );
+    expect(directEntries).toHaveLength(1);
+    expect(directEntries[0]).toBe(directBallot);
+    expect(directEntries[0].vp).toBe(123);
+  });
+
   it("throws when the proposal end block cannot be resolved", async () => {
     resolvedEndBlock = 0;
 

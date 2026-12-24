@@ -527,8 +527,8 @@ export const addVotersFromAutoVoter = async (
   if (!autoVoter) {
     return voters;
   }
+  const direct = new Set(acceptedBallots.map(v => v.voter.toLowerCase()));
   if (space === SDCRV_SPACE) {
-    const direct = new Set(acceptedBallots.map(v => v.voter.toLowerCase()));
     return voters.filter(v => v !== autoVoter).concat(await reconstructSdCrvAutoVote(proposal, autoVoter, direct));
   }
 
@@ -649,6 +649,11 @@ export const addVotersFromAutoVoter = async (
 
   for (const delegatorAddress of delegatorAddresses) {
     const data = results.shift()?.result as any;
+    // A direct accepted ballot takes precedence over the auto-voter expansion,
+    // including a zero-VP ballot, so one wallet can never be paid twice.
+    if (direct.has(delegatorAddress.toLowerCase())) {
+      continue;
+    }
     if (!data) {
       continue;
     }
