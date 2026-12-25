@@ -5,8 +5,10 @@ const CRV = "0xd533a949740bb3306d119cc777fa900ba034cd52";
 const FXN = "0x365accfca291e7d3914637abf1f7635db165bb09";
 const CRV_KEY = `ethereum:${CRV}`;
 const FXN_KEY = `ethereum:${FXN}`;
-const FETCHED_AT = 1_796_860_801;
-const QUOTED_AT = FETCHED_AT - 920;
+const PERIOD = 1_796_860_800;
+const CUTOFF = Date.parse('2026-12-09T10:00:00Z') / 1000;
+const FETCHED_AT = CUTOFF + 5 * 3600;
+const QUOTED_AT = CUTOFF - 920;
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -22,7 +24,7 @@ describe("Votium generation price evidence", () => {
     } }));
     vi.stubGlobal("fetch", fetch);
 
-    await expect(fetchVotiumPrices([CRV, FXN])).resolves.toEqual({
+    await expect(fetchVotiumPrices([CRV, FXN], PERIOD)).resolves.toEqual({
       [CRV]: {
         price: "1.000001", priceMicros: "1000000", source: "defillama",
         fetchedAt: FETCHED_AT, timestamp: QUOTED_AT,
@@ -33,21 +35,26 @@ describe("Votium generation price evidence", () => {
       },
     });
     expect(fetch.mock.calls.map(([url]) => url)).toEqual([
-      `https://coins.llama.fi/prices/historical/${FETCHED_AT - 900}/${CRV_KEY},${FXN_KEY}?searchWidth=4h`,
+      `https://coins.llama.fi/prices/historical/${CUTOFF - 900}/${CRV_KEY},${FXN_KEY}?searchWidth=4h`,
     ]);
+  });
+
+  it("cannot choose a price before the Wednesday cutoff", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(CUTOFF * 1000 - 1);
+    await expect(fetchVotiumPrices([CRV], PERIOD)).rejects.toThrow("cutoff");
   });
 
   it.each([
     ["missing", undefined],
     ["zero", { price: 0, timestamp: QUOTED_AT }],
     ["sub-micro", { price: 0.0000009, timestamp: QUOTED_AT }],
-    ["stale", { price: 1.5, timestamp: FETCHED_AT - 14_401 }],
-    ["future", { price: 1.5, timestamp: FETCHED_AT + 1 }],
+    ["stale", { price: 1.5, timestamp: CUTOFF - 14_401 }],
+    ["future", { price: 1.5, timestamp: CUTOFF + 1 }],
   ])("rejects a %s quote without substituting a live price", async (_label, quote) => {
     vi.spyOn(Date, "now").mockReturnValue(FETCHED_AT * 1000);
     const fetch = vi.fn().mockResolvedValue(Response.json({ coins: { [CRV_KEY]: quote } }));
     vi.stubGlobal("fetch", fetch);
-    await expect(fetchVotiumPrices([CRV])).rejects.toThrow(`Missing or invalid historical Votium price for ${CRV}`);
+    await expect(fetchVotiumPrices([CRV], PERIOD)).rejects.toThrow(`Missing or invalid historical Votium price for ${CRV}`);
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 });

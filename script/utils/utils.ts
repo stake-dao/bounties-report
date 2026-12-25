@@ -29,6 +29,7 @@ import { processAllDelegators } from "./cacheUtils";
 import { getBlockNumberByTimestamp } from "./chainUtils";
 import { reconstructSdCrvAutoVote } from "./sdCrvAutoVote";
 import { getAvailableEndpoints } from "./rpcConfig";
+import { pinnedStrategies } from "./snapshot";
 import {
   canComputeSdFxsVotingPower,
   getSdFxsVotingPower,
@@ -554,7 +555,7 @@ export const addVotersFromAutoVoter = async (
       params: {
         network: "1",
         snapshot: parseInt(proposal.snapshot),
-        strategies: proposal.strategies,
+        strategies: pinnedStrategies(proposal),
         space: proposal.space.id,
         addresses: delegators,
       },
@@ -717,7 +718,7 @@ export const getDelegationVotingPower = async (
     // Filter out the "delegation" strategy to get only raw VP
     // The delegation strategy would incorrectly attribute VP from users who
     // delegated to a delegator (but not to DELEGATION_ADDRESS) to that delegator
-    const strategiesWithoutDelegation = proposal.strategies.filter(
+    const strategiesWithoutDelegation = pinnedStrategies(proposal).filter(
       (s: { name: string }) => s.name !== "delegation"
     );
 

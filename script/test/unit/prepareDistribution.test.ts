@@ -30,6 +30,14 @@ describe("guard distribution artifact", () => {
     const result = buildDistribution(log, merkle, period, true, new Map([[sdCRV.toLowerCase(), [60n, 50n]]]));
     expect(result.tokens[0]).toEqual({ address: sdCRV.toLowerCase(), root, total: "100", maxFunding: "40" });
     expect(result.verified).toBe(true);
+    expect(result.postFreeze).toBe(true);
+  });
+
+  it("refuses a pre-freeze log for the --verified export", () => {
+    expect(() => buildDistribution(
+      { ...log, postFreeze: false },
+      merkle, period, true, new Map([[sdCRV.toLowerCase(), [60n, 50n]]]),
+    )).toThrow(/stale or pre-freeze log/);
   });
 
   it("rejects stale and pre-freeze logs for submission", () => {
