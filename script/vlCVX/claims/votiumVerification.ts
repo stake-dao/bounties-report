@@ -32,11 +32,15 @@ export interface VotiumVerification {
 }
 
 /** Use the historical series itself. Live and fallback quotes may not exist in it. */
-export async function fetchVotiumPrices(tokens: string[]): Promise<VotiumVerification["prices"]> {
+export async function fetchVotiumPrices(tokens: string[], period: number): Promise<VotiumVerification["prices"]> {
   if (!tokens.length) return {};
   const fetchedAt = Math.floor(Date.now() / 1000);
-  // Give the historical series time to ingest prices before selecting a quote.
-  const asOf = fetchedAt - 15 * 60;
+  // Thursday's distribution always uses the same Wednesday quote, even on a delayed retry.
+  const cutoff = period - 14 * 3600;
+  if (!Number.isSafeInteger(period) || period % 604800 !== 0 || fetchedAt < cutoff) {
+    throw new Error("Votium prices require a Thursday period and a completed Wednesday 10:00 UTC cutoff");
+  }
+  const asOf = cutoff - 15 * 60;
   const keys = tokens.map((token) => `ethereum:${token}`);
   const response = await fetch(`https://coins.llama.fi/prices/historical/${asOf}/${keys.join(",")}?searchWidth=4h`, {
     signal: AbortSignal.timeout(15_000), redirect: "error", cache: "no-store",
@@ -47,7 +51,7 @@ export async function fetchVotiumPrices(tokens: string[]): Promise<VotiumVerific
     const quote = coins?.[keys[index]];
     const micros = Math.floor((quote?.price ?? 0) * 1_000_000);
     if (!quote || typeof quote.price !== "number" || !Number.isSafeInteger(micros) || micros <= 0 ||
-        !Number.isSafeInteger(quote.timestamp) || quote.timestamp > fetchedAt || quote.timestamp < fetchedAt - 14_400) {
+        !Number.isSafeInteger(quote.timestamp) || quote.timestamp > cutoff || quote.timestamp < cutoff - 14_400) {
       throw new Error(`Missing or invalid historical Votium price for ${token}`);
     }
     return [token, {

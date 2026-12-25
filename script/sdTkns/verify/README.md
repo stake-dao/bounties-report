@@ -30,10 +30,8 @@ The FXN weekly Actions job needs `GIT_ACCESS_TOKEN` with Contents read and Actio
 
 1. `stage=check` runs the report gate and builds a draft sdCRV and sdFXN merkle and distribution before the freeze. It does not freeze claims or move funds, and it never produces a submit-ready job result.
 2. Guard freezes claims on chain.
-3. `stage=post-freeze` regenerates the list on the frozen state (`generateMerkle.ts --log --post-freeze`), reconstructs and checks it, and exports `sdtokens-distribution.json` with `postFreeze: true` and `verified: true`. V7 requires the roots to be frozen on chain. When a `dispatch_id` is given it must start with `sdtokens-distribution-guard:<period>:`.
-4. An independent verifier (Watchdog) checks the regenerated list.
-5. Guard submits it.
-
-In execute mode, `post-freeze` snapshots the distribution and claims before committing, fails if the committed files differ from that snapshot including after a rebase, and publishes `job-result/job_result.json` with the final `commitHash` and `period`.
+3. `stage=post-freeze` regenerates the list on the frozen state (`generateMerkle.ts --log --post-freeze`), reconstructs it and runs the producer checks. V7 requires the roots to be frozen on chain.
+4. Watchdog independently calculates the amounts and compares them with the proposed root and claims. A successful producer run is not an approval.
+5. Only the roots that pass can go to the timelock.
 
 The list is always rebuilt after the freeze; a list built while claims are open is never submitted.
