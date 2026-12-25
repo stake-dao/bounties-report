@@ -19,6 +19,7 @@ import { Interface } from "ethers/lib/utils";
 import { debug, sampleArray, isDebugEnabled } from "./logger";
 import { getTokenByAddress } from "./tokenService";
 import { SWAP_EXECUTOR } from "./constants";
+import { isTrustedProposalAuthor } from "./snapshot";
 
 export { SWAP_EXECUTOR };
 
@@ -357,12 +358,14 @@ export async function fetchProposalsIdsBasedOnPeriods(
         space {
           id
           name
+          admins
+          members
         }
       }
     }`;
   const result = await request(SNAPSHOT_ENDPOINT, query);
   const proposals = result.proposals.filter(
-    (proposal: Proposal) => proposal.title.indexOf("Gauge vote") > -1
+    (proposal: Proposal) => proposal.title.indexOf("Gauge vote") > -1 && isTrustedProposalAuthor(proposal)
   );
 
   let associatedTimestamps: Timestamps = {};

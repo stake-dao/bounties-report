@@ -5,6 +5,27 @@ import { orderBy } from "lodash";
 import { Proposal, Delegation, Vote } from "./types";
 
 /**
+ * Snapshot spaces can allow non-members to create proposals. Reward pipelines
+ * only trust authors holding an explicit role in the proposal's own space.
+ */
+export const isTrustedProposalAuthor = (proposal: any): boolean => {
+  const author = proposal?.author?.toLowerCase();
+  if (!author) return false;
+  return [
+    ...(proposal?.space?.admins ?? []),
+    ...(proposal?.space?.members ?? []),
+  ].some((role) => role.toLowerCase() === author);
+};
+
+const assertTrustedProposalAuthor = (proposal: any): void => {
+  if (!isTrustedProposalAuthor(proposal)) {
+    throw new Error(
+      `Untrusted proposal author ${proposal?.author ?? "unknown"} in ${proposal?.space?.id ?? "unknown space"}`,
+    );
+  }
+};
+
+/**
  * Fetch last proposal ID for all specified spaces with an optional global filter.
  * @param spaces - Array of space IDs
  * @param currentTimestamp - Current timestamp
@@ -27,8 +48,11 @@ export const fetchLastProposalsIds = async (
       ) {
         id
         title
+        author
         space {
           id
+          admins
+          members
         }
       }
     }
@@ -56,6 +80,8 @@ export const fetchLastProposalsIds = async (
     // Filter proposals based on the regex pattern
     proposals = proposals.filter((proposal: any) => regex.test(proposal.title));
   }
+
+  proposals = proposals.filter(isTrustedProposalAuthor);
 
   const proposalIdPerSpace: Record<string, string> = {};
   for (const space of spaces) {
@@ -97,8 +123,11 @@ export const fetchLastProposalsIdsCurrentPeriod = async (
       ) {
         id
         title
+        author
         space {
           id
+          admins
+          members
         }
       }
     }
@@ -126,6 +155,8 @@ export const fetchLastProposalsIdsCurrentPeriod = async (
     // Filter proposals based on the regex pattern
     proposals = proposals.filter((proposal: any) => regex.test(proposal.title));
   }
+
+  proposals = proposals.filter(isTrustedProposalAuthor);
 
   const proposalIdPerSpace: Record<string, string> = {};
   for (const space of spaces) {
@@ -173,14 +204,17 @@ export const fetchProposalsIdsBasedOnExactPeriods = async (
         title
         end
         created
+        author
         space {
           id
+          admins
+          members
         }
       }
     }
   `;
   const result = await request(SNAPSHOT_ENDPOINT, query);
-  const proposals = result.proposals;
+  const proposals = result.proposals.filter(isTrustedProposalAuthor);
 
   let associated_timestamps: Record<string, string> = {};
   for (const period of periods) {
@@ -237,6 +271,7 @@ export const getProposal = async (idProposal: string): Promise<Proposal> => {
         space {
           id
           name
+          admins
           members
           avatar
           symbol
@@ -252,6 +287,9 @@ export const getProposal = async (idProposal: string): Promise<Proposal> => {
   const result = await request(SNAPSHOT_ENDPOINT, QUERY_PROPOSAL, {
     id: idProposal,
   });
+  if (/gauge vote/i.test(result.proposal?.title ?? "")) {
+    assertTrustedProposalAuthor(result.proposal);
+  }
   return result.proposal;
 };
 
@@ -270,7 +308,7 @@ export const getLastClosedProposals = async (space: string, count: number): Prom
   const QUERY_PROPOSALS = gql`
     query Proposals {
       proposals(
-        first: ${count}
+        first: 1000
         skip: 0
         orderBy: "created",
         orderDirection: desc,
@@ -300,6 +338,7 @@ export const getLastClosedProposals = async (space: string, count: number): Prom
         space {
           id
           name
+          admins
           members
           avatar
           symbol
@@ -313,7 +352,7 @@ export const getLastClosedProposals = async (space: string, count: number): Prom
   `;
 
   const result = await request(SNAPSHOT_ENDPOINT, QUERY_PROPOSALS);
-  return result.proposals;
+  return result.proposals.filter(isTrustedProposalAuthor).slice(0, count);
 };
 
 // Snapshot's VoteWhere has no id_gt cursor. In a closed proposal, skip only
