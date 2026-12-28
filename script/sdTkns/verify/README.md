@@ -23,3 +23,15 @@ Allocation checks use actual converted proceeds. A favorable conversion therefor
 Curve input verification assumes the atomic conversion lane; Guard weeks of either protocol are verified by their completion proof. Unwrapped rewards on other chains are outside the Ethereum sd report and are listed explicitly as warnings. This gate does not validate their separate distributions.
 
 The FXN weekly Actions job needs `GIT_ACCESS_TOKEN` with Contents read and Actions read access to the private `stake-dao/automation-guard` repository, plus the Guard Redis connection and an ACL that permits its FXN reconciliation lease and journal checks. A manual Guard check does not trigger the Maestro report step: dispatch `reports.yaml` with `protocol=fxn`, `type=weekly` and its successful `check_run_id`. Completion failures are recorded in both the job log and `job-result` artifact.
+
+## Post-freeze rebuild and verification
+
+`sdtokens-post-freeze.yaml` has two stages, `check` and `post-freeze`, and the order is fixed:
+
+1. `stage=check` runs the report gate and builds a draft sdCRV and sdFXN merkle and distribution before the freeze. It does not freeze claims or move funds, and it never produces a submit-ready job result.
+2. Guard freezes claims on chain.
+3. `stage=post-freeze` regenerates the list on the frozen state (`generateMerkle.ts --log --post-freeze`), reconstructs it and runs the producer checks. V7 requires the roots to be frozen on chain.
+4. Watchdog independently calculates the amounts and compares them with the proposed root and claims. A successful producer run is not an approval.
+5. Only the roots that pass can go to the timelock.
+
+The list is always rebuilt after the freeze; a list built while claims are open is never submitted.

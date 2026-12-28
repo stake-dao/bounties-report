@@ -26,9 +26,9 @@ import {
 import { bsc, mainnet } from "../utils/chains";
 import { createBlockchainExplorerUtils } from "./explorerUtils";
 import { processAllDelegators } from "./cacheUtils";
-import { getBlockNumberByTimestamp } from "./chainUtils";
-import { reconstructSdCrvAutoVote } from "./sdCrvAutoVote";
+import { blockAtOrBefore, reconstructSdCrvAutoVote } from "./sdCrvAutoVote";
 import { getAvailableEndpoints } from "./rpcConfig";
+import { pinnedStrategies } from "./snapshot";
 import {
   canComputeSdFxsVotingPower,
   getSdFxsVotingPower,
@@ -527,17 +527,18 @@ export const addVotersFromAutoVoter = async (
   if (!autoVoter) {
     return voters;
   }
+  const direct = new Set(acceptedBallots.map(v => v.voter.toLowerCase()));
   if (space === SDCRV_SPACE) {
-    const direct = new Set(acceptedBallots.map(v => v.voter.toLowerCase()));
     return voters.filter(v => v !== autoVoter).concat(await reconstructSdCrvAutoVote(proposal, autoVoter, direct));
   }
 
-  const endBlock = await getBlockNumberByTimestamp(proposal.end, "before", mainnet.id);
-  if (!endBlock) {
-    throw new Error(
-      "Unable to resolve proposal end block for auto voter weights"
-    );
+  const voteTime = autoVoter.created;
+  if (typeof voteTime !== "number" || !Number.isSafeInteger(voteTime) ||
+      !(proposal.start <= voteTime && voteTime <= proposal.end)) {
+    throw new Error("Missing or invalid auto voter ballot timestamp");
   }
+  const primary = await getClient(1);
+  const voteBlock = await blockAtOrBefore(primary, voteTime);
 
   // Get all delegators until proposal creation
   const delegators = await processAllDelegators(
@@ -554,7 +555,7 @@ export const addVotersFromAutoVoter = async (
       params: {
         network: "1",
         snapshot: parseInt(proposal.snapshot),
-        strategies: proposal.strategies,
+        strategies: pinnedStrategies(proposal),
         space: proposal.space.id,
         addresses: delegators,
       },
@@ -606,15 +607,14 @@ export const addVotersFromAutoVoter = async (
     };
   });
 
-  // The registrations must be read at the proposal end block — a bigint, as
-  // viem silently ignores a JS number blockNumber and reads latest state,
-  // missing registrations changed after the vote closed. Historical eth_call
+  // Preferences can change between the bot's vote and close. Keep voteBlock
+  // a bigint: viem silently reads latest for a JS number. Historical eth_call
   // needs archive state, which the latency-raced client may not serve, so
   // fall back through the priority-ordered endpoints until one does.
   let results: any[] | null = null;
   let lastError: unknown = null;
   const clientFactories = [
-    () => getClient(1),
+    async () => primary,
     ...getAvailableEndpoints(1).map(
       (endpoint) => async () =>
         createPublicClient({
@@ -628,7 +628,7 @@ export const addVotersFromAutoVoter = async (
       const client = await makeClient();
       const attempt = await client.multicall({
         contracts,
-        blockNumber: BigInt(endBlock),
+        blockNumber: voteBlock,
       });
       if (attempt.every((r) => r.status === "success")) {
         results = attempt;
@@ -649,6 +649,11 @@ export const addVotersFromAutoVoter = async (
 
   for (const delegatorAddress of delegatorAddresses) {
     const data = results.shift()?.result as any;
+    // A direct accepted ballot takes precedence over the auto-voter expansion,
+    // including a zero-VP ballot, so one wallet can never be paid twice.
+    if (direct.has(delegatorAddress.toLowerCase())) {
+      continue;
+    }
     if (!data) {
       continue;
     }
@@ -717,7 +722,7 @@ export const getDelegationVotingPower = async (
     // Filter out the "delegation" strategy to get only raw VP
     // The delegation strategy would incorrectly attribute VP from users who
     // delegated to a delegator (but not to DELEGATION_ADDRESS) to that delegator
-    const strategiesWithoutDelegation = proposal.strategies.filter(
+    const strategiesWithoutDelegation = pinnedStrategies(proposal).filter(
       (s: { name: string }) => s.name !== "delegation"
     );
 

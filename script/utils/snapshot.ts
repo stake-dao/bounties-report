@@ -1,8 +1,8 @@
 import request, { gql } from "graphql-request";
-import { SDCRV_SPACE, SNAPSHOT_ENDPOINT, WEEK } from "./constants";
+import { SDCRV_SPACE, SDFXN_SPACE, SNAPSHOT_ENDPOINT, WEEK } from "./constants";
 import axios from "axios";
 import { orderBy } from "lodash";
-import { Proposal, Delegation, Vote } from "./types";
+import { Proposal, Delegation, Strategy, Vote } from "./types";
 
 /**
  * Fetch last proposal ID for all specified spaces with an optional global filter.
@@ -464,6 +464,27 @@ export const postScoresWithRetry = async <T = any>(
 };
 
 /**
+ * Strategies to score a proposal with, pinned to its snapshot block for sdFXN.
+ * With removeTwavp, sd-vote-boost-twavp-v4 reads only its first sample at that block and the
+ * other sampleStep - 1 at the latest one, so a deposit made after the vote changes the score.
+ */
+export const pinnedStrategies = (
+  proposal: Pick<Proposal, "strategies"> & { space: { id: string } }
+): Strategy[] => {
+  const pin = (strategies: Strategy[]): Strategy[] =>
+    strategies.map((strategy) => {
+      const { name, params } = strategy;
+      if (name === "delegation") {
+        return { ...strategy, params: { ...params, strategies: pin(params.strategies) } };
+      }
+      return name === "sd-vote-boost-twavp-v4" && params.removeTwavp
+        ? { ...strategy, params: { ...params, sampleStep: 1 } }
+        : strategy;
+    });
+  return proposal.space.id === SDFXN_SPACE ? pin(proposal.strategies) : proposal.strategies;
+};
+
+/**
  * Get voting power for a list of addresses
  * @param proposal - Proposal object
  * @param addresses - Array of addresses
@@ -525,7 +546,7 @@ export const getVotingPower = async (
       params: {
         network,
         snapshot: parseInt(proposal.snapshot),
-        strategies: proposal.strategies,
+        strategies: pinnedStrategies(proposal),
         space: proposal.space.id,
         addresses,
       },

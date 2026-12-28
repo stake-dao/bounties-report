@@ -50,8 +50,9 @@ every INDIVIDUALLY routed leg (pooled legs never appear in it) and writes:
   selected Curve and FXN Llama rounds, proposal metadata, active delegator
   lists and resolved token metadata used to reproduce that attribution.
   The evidence is written first, in the same period's `votium/` directory.
-  The producer prices claims from DefiLlama's historical series, queried as of
-  15 minutes before the price fetch. It saves the timestamp and price of each
+  The producer queries DefiLlama's historical series at 09:45 UTC on the Wednesday
+  before the distribution. It accepts observations from 06:00 through 10:00 UTC
+  that day. Delayed runs use the same reference. It saves the timestamp and price of each
   returned observation. Missing or invalid quotes stop generation; live prices
   cannot substitute for them. Past periods are not backfilled.
 

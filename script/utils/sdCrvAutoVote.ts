@@ -26,7 +26,7 @@ async function getProposalStrategies(id: string): Promise<Proposal["strategies"]
   return proposal.strategies;
 }
 
-async function blockAtOrBefore(client: PublicClient, timestamp: number): Promise<bigint> {
+export async function blockAtOrBefore(client: PublicClient, timestamp: number): Promise<bigint> {
   const height = await getBlockNumberByTimestamp(timestamp, "before", 1);
   if (!Number.isSafeInteger(height) || height < 1) throw new Error("Invalid Ethereum block height");
   const estimate = BigInt(height);

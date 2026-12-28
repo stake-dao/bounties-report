@@ -1254,7 +1254,7 @@ export async function generateConvexVotiumBounties(
         claimedTokenAmounts[token] += BigInt(bounty.amount);
       }
 
-      archivedPrices = await fetchVotiumPrices(Object.keys(claimedTokenAmounts));
+      archivedPrices = await fetchVotiumPrices(Object.keys(claimedTokenAmounts), period);
       for (const [token, quote] of Object.entries(archivedPrices)) {
         tokenPrices[token] = Number(quote.price);
         const roundToken = Object.values(tokens).find((entry) => entry.address === token);
