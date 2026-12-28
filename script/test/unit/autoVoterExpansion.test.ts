@@ -1,6 +1,6 @@
 /**
  * Regression tests for addVotersFromAutoVoter reading auto-voter registrations
- * at the proposal end block outside sdCRV. The multicall's blockNumber must be a bigint:
+ * at the bot's vote. The multicall's blockNumber must be a bigint:
  * viem silently ignores a JS number and reads latest state instead, which paid
  * nobody for gauges whose only voter re-registered after the vote closed
  * (2026-08-04 sdCRV surplus incident).
@@ -10,10 +10,10 @@ import { AUTO_VOTER_DELEGATION_ADDRESS } from "../../utils/constants";
 
 const USER = "0xe4f02accc88a3000f11afec71c04896127a3aeb5";
 const END_BLOCK = 25581555;
+const VOTE_BLOCK = END_BLOCK - 800;
 
 const capturedBlockNumbers: unknown[] = [];
-let resolvedEndBlock: number = END_BLOCK;
-let registration = {
+const registration = {
   user: USER,
   gauges: [
     "0x95f00391cb5eebcd190eb58728b4ce23dbfa6ac1",
@@ -22,15 +22,19 @@ let registration = {
   weights: [5000n, 5000n],
   killed: false,
 };
+const registrationAt = vi.fn((_block: unknown) => registration);
 
 vi.mock("../../utils/constants", async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>();
   return {
     ...actual,
     getClient: async () => ({
+      getBlock: async ({ blockNumber }: { blockNumber: bigint }) => ({
+        timestamp: BigInt(autoVoter.created) + (blockNumber - BigInt(VOTE_BLOCK)) * 12n,
+      }),
       multicall: async (args: { blockNumber?: unknown }) => {
         capturedBlockNumbers.push(args.blockNumber);
-        return [{ status: "success", result: registration }];
+        return [{ status: "success", result: registrationAt(args.blockNumber) }];
       },
     }),
   };
@@ -41,7 +45,7 @@ vi.mock("../../utils/cacheUtils", () => ({
 }));
 
 vi.mock("../../utils/chainUtils", () => ({
-  getBlockNumberByTimestamp: async () => resolvedEndBlock,
+  getBlockNumberByTimestamp: vi.fn(async (time: number) => time === autoVoter.created ? VOTE_BLOCK : END_BLOCK),
 }));
 
 vi.mock("axios", () => ({
@@ -52,10 +56,12 @@ vi.mock("axios", () => ({
   },
 }));
 
+import { getBlockNumberByTimestamp } from "../../utils/chainUtils";
 import { addVotersFromAutoVoter } from "../../utils/utils";
 
 const proposal = {
   end: 1784642400,
+  start: 1784170674,
   created: 1784170674,
   snapshot: "25542094",
   strategies: [],
@@ -69,17 +75,29 @@ const addressesPerChoice = {
 
 const autoVoter = {
   voter: AUTO_VOTER_DELEGATION_ADDRESS,
+  created: proposal.end - 9600,
   vp: 9742814,
   choice: { "276": 3546640, "309": 3546640 },
 };
 
-describe("addVotersFromAutoVoter end-block reads", () => {
+describe("addVotersFromAutoVoter vote-block reads", () => {
   beforeEach(() => {
     capturedBlockNumbers.length = 0;
-    resolvedEndBlock = END_BLOCK;
   });
 
-  it("queries auto-voter weights at the proposal end block as a bigint", async () => {
+  it("keeps gauge A when a member switches to gauge B after the bot votes but before close", async () => {
+    registrationAt.mockImplementationOnce(block => ({
+      ...registration,
+      gauges: [registration.gauges[Number(block) < VOTE_BLOCK + 1 ? 0 : 1]],
+      weights: [10000n],
+    }));
+    const voters = await addVotersFromAutoVoter(
+      proposal.space.id, proposal, [autoVoter], addressesPerChoice, [autoVoter],
+    );
+    expect(voters.find(v => v.voter === USER)?.choice).toEqual({ "309": 10000 });
+  });
+
+  it("queries auto-voter weights at the bot vote block as a bigint", async () => {
     await addVotersFromAutoVoter(
       proposal.space.id,
       proposal,
@@ -90,7 +108,7 @@ describe("addVotersFromAutoVoter end-block reads", () => {
 
     expect(capturedBlockNumbers).toHaveLength(1);
     expect(typeof capturedBlockNumbers[0]).toBe("bigint");
-    expect(capturedBlockNumbers[0]).toBe(BigInt(END_BLOCK));
+    expect(capturedBlockNumbers[0]).toBe(BigInt(VOTE_BLOCK));
   });
 
   it("expands the delegator with their registered weights", async () => {
@@ -134,11 +152,11 @@ describe("addVotersFromAutoVoter end-block reads", () => {
     expect(directEntries[0].vp).toBe(123);
   });
 
-  it("throws when the proposal end block cannot be resolved", async () => {
-    resolvedEndBlock = 0;
+  it("throws when the bot vote block cannot be resolved", async () => {
+    vi.mocked(getBlockNumberByTimestamp).mockResolvedValueOnce(0);
 
     await expect(
       addVotersFromAutoVoter(proposal.space.id, proposal, [autoVoter], addressesPerChoice, [autoVoter])
-    ).rejects.toThrow(/end block/i);
+    ).rejects.toThrow(/Invalid Ethereum block height/i);
   });
 });

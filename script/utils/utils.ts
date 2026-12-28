@@ -26,8 +26,7 @@ import {
 import { bsc, mainnet } from "../utils/chains";
 import { createBlockchainExplorerUtils } from "./explorerUtils";
 import { processAllDelegators } from "./cacheUtils";
-import { getBlockNumberByTimestamp } from "./chainUtils";
-import { reconstructSdCrvAutoVote } from "./sdCrvAutoVote";
+import { blockAtOrBefore, reconstructSdCrvAutoVote } from "./sdCrvAutoVote";
 import { getAvailableEndpoints } from "./rpcConfig";
 import {
   canComputeSdFxsVotingPower,
@@ -532,12 +531,13 @@ export const addVotersFromAutoVoter = async (
     return voters.filter(v => v !== autoVoter).concat(await reconstructSdCrvAutoVote(proposal, autoVoter, direct));
   }
 
-  const endBlock = await getBlockNumberByTimestamp(proposal.end, "before", mainnet.id);
-  if (!endBlock) {
-    throw new Error(
-      "Unable to resolve proposal end block for auto voter weights"
-    );
+  const voteTime = autoVoter.created;
+  if (typeof voteTime !== "number" || !Number.isSafeInteger(voteTime) ||
+      !(proposal.start <= voteTime && voteTime <= proposal.end)) {
+    throw new Error("Missing or invalid auto voter ballot timestamp");
   }
+  const primary = await getClient(1);
+  const voteBlock = await blockAtOrBefore(primary, voteTime);
 
   // Get all delegators until proposal creation
   const delegators = await processAllDelegators(
@@ -606,15 +606,14 @@ export const addVotersFromAutoVoter = async (
     };
   });
 
-  // The registrations must be read at the proposal end block — a bigint, as
-  // viem silently ignores a JS number blockNumber and reads latest state,
-  // missing registrations changed after the vote closed. Historical eth_call
+  // Preferences can change between the bot's vote and close. Keep voteBlock
+  // a bigint: viem silently reads latest for a JS number. Historical eth_call
   // needs archive state, which the latency-raced client may not serve, so
   // fall back through the priority-ordered endpoints until one does.
   let results: any[] | null = null;
   let lastError: unknown = null;
   const clientFactories = [
-    () => getClient(1),
+    async () => primary,
     ...getAvailableEndpoints(1).map(
       (endpoint) => async () =>
         createPublicClient({
@@ -628,7 +627,7 @@ export const addVotersFromAutoVoter = async (
       const client = await makeClient();
       const attempt = await client.multicall({
         contracts,
-        blockNumber: BigInt(endBlock),
+        blockNumber: voteBlock,
       });
       if (attempt.every((r) => r.status === "success")) {
         results = attempt;
