@@ -1,34 +1,73 @@
-/**
- * Value-weighted forwarder split for the Tuesday sCRVUSD distribution (pure
- * math — price/decimals fetching stays in createDelegatorsMerkle).
- *
- * All the week's reward tokens are swapped to sCRVUSD in batched multi-token
- * txs minting ONE sCRVUSD amount per tx (verified on real deposit txs), so
- * per-token proceeds cannot be read off receipts without fragile route
- * tracing. Instead the whole available pool is split by each forwarder's
- * USD-VALUED exact entitlement:
- *
- *   weight(wallet) = Σ_token exactAmount(wallet, token) × priceUsd(token)
- *
- * computed in pico-USD bigints. Only price RATIOS matter for the split; the
- * price vector used is recorded in the breakdown artifact for audit. A
- * wallet weighs only the tokens its own delegate earned (a wallet entitled
- * only to USG gets USG-value share, never a CRV share); swap slippage is
- * socialized across the pool.
- *
- * Votium-leftover value (below-floor wallets, cap overflow) stays pooled by
- * design and follows the same value weights.
- */
+import { getAddress, keccak256, parseAbi, parseEventLogs, stringToHex, zeroAddress, type TransactionReceipt } from "viem";
+import { ALL_MIGHT_V2, CRVUSD, SCRVUSD, SWAP_EXECUTOR, VLCVX_DELEGATORS_MERKLE, VLCVX_RECIPIENT, VOTIUM_FORWARDER } from "../../utils/constants";
+import type { ScrvUsdTransfer } from "../votiumSplit";
 
-// Prices are fixed-pointed at 1e-12 USD (pico-USD): micro-USD floors a
-// sub-$0.000001 token to zero (aborting the split) and biases anything just
-// above it by up to ~50%. Pico keeps 12 significant decimals for dust-priced
-// tokens while string-based conversion (no float multiply) stays exact for
-// large prices too. Only ratios matter for the split, so the scale cancels.
+const events = parseAbi([
+	"event Swapped(bytes32 indexed operationId,bytes32 indexed laneId,address indexed sellToken,address buyToken,address router,uint256 amountIn,uint256 measuredOut)",
+	"event Transfer(address indexed from,address indexed to,uint256 value)",
+	"event Deposit(address indexed sender,address indexed owner,uint256 assets,uint256 shares)",
+]);
+const voteMarket = keccak256(stringToHex("VLCVX_VM_TO_CRVUSD"));
+const votium = keccak256(stringToHex("VLCVX_VOTIUM_TO_CRVUSD"));
+type Proceeds = Record<string, { sold: bigint; shares: bigint }>;
+
+// A transaction can contain several sales. Close each one at its own Deposit,
+// never allocate a transaction-wide mint by an estimated exchange rate.
+export function readProceeds(receipt: TransactionReceipt, transfer: ScrvUsdTransfer, fromVotium: boolean): Proceeds {
+	const { txHash, amount } = transfer;
+	if (receipt.status !== "success" || receipt.to?.toLowerCase() !== "0x067e4f59f6bd026897d771fa430ca261d7c35205" ||
+		receipt.transactionHash.toLowerCase() !== txHash.toLowerCase() || amount <= 0n) {
+		throw new Error(`Unexpected delegator deposit transaction ${txHash}`);
+	}
+	const proceeds: Proceeds = {};
+	let input: { token: string; amount: bigint } | undefined;
+	let received = 0n, swapped = false, deposited = false, minted = 0n, total = 0n;
+	const invalid = () => new Error(`Unmatched sale or deposit in ${txHash}`);
+	for (const log of parseEventLogs({ abi: events, logs: receipt.logs, strict: true })) {
+		const token = getAddress(log.address);
+		if (log.removed) throw invalid();
+		if (log.eventName === "Transfer") {
+			const { from, to, value } = log.args;
+			if (to === SWAP_EXECUTOR) {
+				if (input || !value || from !== getAddress(fromVotium ? VOTIUM_FORWARDER : VLCVX_RECIPIENT)) throw invalid();
+				input = { token, amount: value };
+			} else if (token === CRVUSD && to === getAddress(ALL_MIGHT_V2)) {
+				if (!input || received || !value) throw invalid();
+				received = value;
+			} else if (token === CRVUSD && from === getAddress(ALL_MIGHT_V2)) {
+				if (!swapped || deposited || to !== SCRVUSD || value !== received) throw invalid();
+				deposited = true;
+			} else if (token === SCRVUSD && to === getAddress(VLCVX_DELEGATORS_MERKLE)) {
+				if (!deposited || minted || from !== zeroAddress || !value) throw invalid();
+				minted = value;
+			}
+		} else if (log.eventName === "Swapped" && token === SWAP_EXECUTOR) {
+			const { laneId, sellToken, buyToken, amountIn, measuredOut } = log.args;
+			if (!input || swapped || laneId !== (fromVotium ? votium : voteMarket) || sellToken !== input.token ||
+				amountIn !== input.amount || buyToken !== CRVUSD || !received || measuredOut !== received) throw invalid();
+			swapped = true;
+		} else if (log.eventName === "Deposit" && token === SCRVUSD) {
+			const { sender, owner, assets, shares } = log.args;
+			if (!input || !minted || sender !== getAddress(ALL_MIGHT_V2) || owner !== getAddress(VLCVX_DELEGATORS_MERKLE) ||
+				assets !== received || shares !== minted) throw invalid();
+			const sale = proceeds[input.token.toLowerCase()] ??= { sold: 0n, shares: 0n };
+			sale.sold += input.amount;
+			sale.shares += shares;
+			total += shares;
+			input = undefined;
+			received = minted = 0n;
+			swapped = deposited = false;
+		}
+	}
+	if (input || total !== amount) throw invalid();
+	return proceeds;
+}
+
+// Preserve the sanity gate's minimum positive quote at 12 decimal places.
 export const USD_PICO_DECIMALS = 12;
 export const USD_PICO_SCALE = 10n ** BigInt(USD_PICO_DECIMALS);
 
-// A retry must use the same prices as the original run and as the independent verifier.
+// Market sanity only. Neither this quote nor its cross-check sets a wallet weight.
 export async function delegatorPrices(tokens: string[], period: number) {
 	const cutoff = period + 5 * 86400 + 8 * 3600;
 	if (!Number.isSafeInteger(period) || period % 604800 !== 0 || Date.now() < cutoff * 1000) {
@@ -55,61 +94,39 @@ export async function delegatorPrices(tokens: string[], period: number) {
 	return { asOf, prices, observations };
 }
 
-/**
- * Merges the exact forwarder entitlements of both platforms:
- * lowercase wallet -> lowercase token -> wei, summed on overlap.
- */
-export const mergeEntitlements = (
-	...groups: Record<string, Record<string, bigint>>[]
-): Record<string, Record<string, bigint>> => {
-	const out: Record<string, Record<string, bigint>> = {};
-	for (const group of groups) {
-		for (const [wallet, tokens] of Object.entries(group)) {
-			for (const [token, amount] of Object.entries(tokens)) {
-				(out[wallet] ??= {})[token] = (out[wallet][token] ?? 0n) + amount;
-			}
-		}
+export function proceedsWeights(curve: Record<string, Record<string, bigint>>,
+	fxn: Record<string, Record<string, bigint>>, batches: Proceeds[]) {
+	const proceeds: Proceeds = {};
+	for (const batch of batches) for (const [token, sale] of Object.entries(batch)) {
+		if (sale.sold <= 0n || sale.shares <= 0n) throw new Error(`Invalid sale for ${token}`);
+		const sum = proceeds[token] ??= { sold: 0n, shares: 0n };
+		sum.sold += sale.sold;
+		sum.shares += sale.shares;
 	}
-	return out;
-};
-
-/**
- * Pico-USD value of each wallet's entitlement:
- *   Σ_token amountWei × pricePico / 10^decimals
- *
- * Throws when a token carrying a non-zero amount has no (or a non-positive)
- * price or missing decimals — silently zero-weighting a token would move its
- * holders' money to everyone else.
- */
-export const computeValueWeights = (
-	entitlements: Record<string, Record<string, bigint>>,
-	pricePicoByToken: Record<string, bigint>,
-	decimalsByToken: Record<string, number>,
-): Record<string, bigint> => {
+	// One common denominator keeps every fraction exact, including across platforms.
+	const denominator = Object.values(proceeds).reduce((n, sale) => n * sale.sold, 1n);
+	const used: Record<string, bigint> = {};
 	const weights: Record<string, bigint> = {};
-	for (const [wallet, tokens] of Object.entries(entitlements)) {
-		let value = 0n;
-		for (const [token, amount] of Object.entries(tokens)) {
-			if (amount <= 0n) continue;
-			const price = pricePicoByToken[token];
-			const decimals = decimalsByToken[token];
-			if (price === undefined || price <= 0n) {
-				throw new Error(
-					`computeValueWeights: no usable price for token ${token} ` +
-						`(wallet ${wallet} holds ${amount}) — refusing to zero-weight it`,
-				);
+	const sources: Record<string, { curve: bigint; fxn: bigint }> = {};
+	for (const platform of ["curve", "fxn"] as const) {
+		for (const [wallet, tokens] of Object.entries(platform === "curve" ? curve : fxn)) {
+			for (const [token, amount] of Object.entries(tokens)) {
+				if (!amount) continue;
+				const sale = proceeds[token];
+				if (amount < 0n || !sale) throw new Error(`Unmatched entitlement for ${token}`);
+				used[token] = (used[token] ?? 0n) + amount;
+				const weight = amount * sale.shares * (denominator / sale.sold);
+				weights[wallet] = (weights[wallet] ?? 0n) + weight;
+				(sources[wallet] ??= { curve: 0n, fxn: 0n })[platform] += weight;
 			}
-			if (decimals === undefined || decimals < 0 || decimals > 36) {
-				throw new Error(
-					`computeValueWeights: missing/invalid decimals for token ${token}`,
-				);
-			}
-			value += (amount * price) / 10n ** BigInt(decimals);
 		}
-		if (value > 0n) weights[wallet] = value;
 	}
-	return weights;
-};
+	if (!Object.keys(weights).length) throw new Error("No VoteMarket entitlement to split the pot");
+	for (const [token, { sold }] of Object.entries(proceeds)) {
+		if (sold !== used[token]) throw new Error(`Sold ${sold} of ${token}, entitled ${used[token] ?? 0n}`);
+	}
+	return { weights, sources, proceeds, denominator };
+}
 
 /**
  * USD number -> pico-USD bigint via decimal-string conversion: no float
