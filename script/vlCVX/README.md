@@ -36,6 +36,13 @@ facts (who forwards), while `totalPerGroup` carries the payment routes:
 forwarders behind non-Stake-DAO delegates). The ops swap sizes the Tuesday
 pot from `totalPerGroup.forwarders`.
 
+**Tuesday prices.** The proposed rule requests DefiLlama history at 07:45 UTC
+on Tuesday. Only observations between 04:00 and 08:00 UTC qualify. Missing
+quotes stop the split. GeckoTerminal still checks deviations and stablecoin
+pegs, but cannot replace a quote. A retry uses the same reference, so Watchdog
+can recalculate the split without reading our prices. This changes wallet
+shares relative to live quotes, not the number of sCRVUSD available.
+
 ## Votium forwarders money flow
 
 Votium claims all users registered behind Stake DAO's forwarder through one

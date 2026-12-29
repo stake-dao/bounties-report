@@ -31,6 +31,7 @@ import {
 } from "../../utils/delegationExact";
 import {
 	computeValueWeights,
+	delegatorPrices,
 	mergeEntitlements,
 	usdToPico,
 } from "./forwarderProceedsSplit";
@@ -47,7 +48,6 @@ import {
 	type VotiumClassification,
 } from "../votiumSplit";
 import { splitAmountByWeights } from "../2_repartition/delegators";
-import { fetchDefiLlamaPrices } from "../../utils/priceUtils";
 import {
 	fetchGeckoTerminalPrices,
 	validatePriceVector,
@@ -342,56 +342,28 @@ async function processForwarders() {
 			);
 		}
 
-		// Prices (same source as the Votium USD attribution) + strict
-		// on-chain decimals. computeValueWeights hard-fails on a missing
-		// price/decimals: a zero-weighted token would silently move its
-		// holders' money.
-		//
-		// The primary vector is assembled HERE rather than via getTokenPrices
-		// so the fallback provenance stays exact: DefiLlama first, GeckoTerminal
-		// fills the gaps. A gecko-filled primary has no independent cross price —
-		// the sanity gate below must treat it as unchecked instead of comparing
-		// the fallback source against itself.
-		const tokenList = [...vmTokens];
+		// Use the same historical window on retries. GeckoTerminal is only a cross-check.
+		const tokenList = [...vmTokens].sort();
 		const priceFetchedAt = new Date().toISOString();
-		const llamaPrices = await fetchDefiLlamaPrices(
-			tokenList.map((address) => ({ chainId: 1, address })),
-			"4h",
-		);
+		const { asOf, prices: priceUsdByToken, observations } = await delegatorPrices(tokenList, currentPeriodTimestamp);
 		const crossPricesUsd = await fetchGeckoTerminalPrices(tokenList);
-		const fallbackSourcedTokens = new Set<string>();
-		const prices: Record<string, number> = {};
-		for (const token of tokenList) {
-			const llamaUsd = llamaPrices[`ethereum:${token}`] ?? 0;
-			if (llamaUsd > 0) {
-				prices[`ethereum:${token}`] = llamaUsd;
-			} else if ((crossPricesUsd[token] ?? 0) > 0) {
-				prices[`ethereum:${token}`] = crossPricesUsd[token];
-				fallbackSourcedTokens.add(token);
-			}
-		}
 		const pricePicoByToken: Record<string, bigint> = {};
-		const priceUsdByToken: Record<string, number> = {};
 		const decimalsByToken: Record<string, number> = {};
 		for (const token of tokenList) {
-			const usd = prices[`ethereum:${token}`] ?? 0;
-			priceUsdByToken[token] = usd;
-			pricePicoByToken[token] = usdToPico(usd, `price of ${token}`);
+			pricePicoByToken[token] = usdToPico(priceUsdByToken[token], `price of ${token}`);
 			decimalsByToken[token] = await getStrictDecimals(publicClient, token);
 		}
 
 		// Price sanity gate: only price RATIOS drive the split, so one wrong
 		// price legally moves money between forwarders while every conservation
 		// check still passes. Stables are anchored to a hard band; the rest is
-		// cross-checked against an independent source (fallback-sourced tokens
-		// are treated as unchecked, never self-confirmed). The full vector and
+		// cross-checked against an independent source. The full vector and
 		// the verdict — including a bypass — are recorded in the breakdown for
 		// audit. PRICE_SANITY_BYPASS is the reviewed escape hatch for a
 		// knowingly-degraded price week.
 		const sanity = validatePriceVector({
 			pricesUsd: priceUsdByToken,
 			crossPricesUsd,
-			dependentTokens: fallbackSourcedTokens,
 		});
 		for (const warning of sanity.warnings) {
 			console.warn(`⚠️ price sanity: ${warning}`);
@@ -500,11 +472,13 @@ async function processForwarders() {
 					pricesUsd: priceUsdByToken,
 					decimals: decimalsByToken,
 					priceProvenance: {
-						primary: "defillama coins/prices/current (searchWidth=4h); geckoterminal fills gaps (provenance-tracked)",
+						primary: "defillama coins/prices/historical (Tuesday 07:45 UTC, searchWidth=4h)",
+						asOf,
+						observations,
 						cross: "geckoterminal simple/token_price",
 						fetchedAt: priceFetchedAt,
 						crossPricesUsd,
-						fallbackSourcedTokens: [...fallbackSourcedTokens].sort(),
+						fallbackSourcedTokens: [],
 						deviations: sanity.deviations,
 						warnings: sanity.warnings,
 						failures: sanity.failures,

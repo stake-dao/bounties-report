@@ -3,9 +3,10 @@
  * distribution (pure math): entitlement merging, pico-USD value weights, and the
  * missing-price guards.
  */
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import {
   computeValueWeights,
+  delegatorPrices,
   mergeEntitlements,
   usdToPico,
 } from "../../vlCVX/3_merkles/forwarderProceedsSplit";
@@ -17,6 +18,35 @@ const USDC = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48";
 const A = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const B = "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 const ONE = 10n ** 18n;
+
+describe("Tuesday price reference", () => {
+  const week = 1798070400;
+  const cutoff = Date.parse("2026-12-29T08:00:00Z") / 1000;
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+  it("uses Tuesday 07:45 UTC even on a delayed retry and keeps sub-micro prices", async () => {
+    const now = vi.spyOn(Date, "now").mockReturnValue(cutoff * 1000 - 1);
+    const fetch = vi.fn(async () => Response.json({ coins: {
+      [`ethereum:${CRV}`]: { price: 0.0000008, timestamp: cutoff - 14400 },
+    } }));
+    vi.stubGlobal("fetch", fetch);
+    await expect(delegatorPrices([CRV], week)).rejects.toThrow("cutoff");
+    expect(fetch).not.toHaveBeenCalled();
+    now.mockReturnValue((cutoff + 86400) * 1000);
+    await expect(delegatorPrices([CRV], week)).resolves.toEqual({
+      asOf: cutoff - 900, prices: { [CRV]: 0.0000008 }, observations: { [CRV]: cutoff - 14400 },
+    });
+    expect(fetch).toHaveBeenCalledWith(`https://coins.llama.fi/prices/historical/${cutoff - 900}/ethereum:${CRV}?searchWidth=4h`, expect.anything());
+  });
+
+  it.each([undefined, cutoff - 14401, cutoff + 1])("stops without a live fallback for timestamp %s", async timestamp => {
+    vi.spyOn(Date, "now").mockReturnValue(cutoff * 1000);
+    const fetch = vi.fn(async () => Response.json({ coins: { [`ethereum:${CRV}`]: { price: 1, timestamp } } }));
+    vi.stubGlobal("fetch", fetch);
+    await expect(delegatorPrices([CRV], week)).rejects.toThrow("invalid historical delegator price");
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe("usdToPico", () => {
   it("converts via decimal string, keeping tiny and huge prices exact", () => {

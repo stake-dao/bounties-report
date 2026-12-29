@@ -28,6 +28,33 @@
 export const USD_PICO_DECIMALS = 12;
 export const USD_PICO_SCALE = 10n ** BigInt(USD_PICO_DECIMALS);
 
+// A retry must use the same prices as the original run and as the independent verifier.
+export async function delegatorPrices(tokens: string[], period: number) {
+	const cutoff = period + 5 * 86400 + 8 * 3600;
+	if (!Number.isSafeInteger(period) || period % 604800 !== 0 || Date.now() < cutoff * 1000) {
+		throw new Error("Delegator prices require a completed Tuesday 08:00 UTC cutoff");
+	}
+	const asOf = cutoff - 900;
+	const keys = tokens.map(token => `ethereum:${token.toLowerCase()}`);
+	const response = await fetch(`https://coins.llama.fi/prices/historical/${asOf}/${keys.join(",")}?searchWidth=4h`, {
+		signal: AbortSignal.timeout(15000), redirect: "error", cache: "no-store",
+	});
+	if (!response.ok) throw new Error(`Delegator price history unavailable: HTTP ${response.status}`);
+	const { coins } = await response.json() as { coins?: Record<string, { price: number; timestamp: number }> };
+	const prices: Record<string, number> = {}, observations: Record<string, number> = {};
+	for (const [i, token] of tokens.entries()) {
+		const quote = coins?.[keys[i]];
+		if (!quote || !Number.isSafeInteger(quote.timestamp) || quote.timestamp < cutoff - 14400 ||
+			quote.timestamp > cutoff || !Number.isFinite(quote.price) || quote.price >= 1e21 ||
+			usdToPico(quote.price, token) <= 0n) {
+			throw new Error(`Missing or invalid historical delegator price for ${token}`);
+		}
+		prices[token] = quote.price;
+		observations[token] = quote.timestamp;
+	}
+	return { asOf, prices, observations };
+}
+
 /**
  * Merges the exact forwarder entitlements of both platforms:
  * lowercase wallet -> lowercase token -> wei, summed on overlap.
