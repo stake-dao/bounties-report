@@ -3,7 +3,6 @@ import path from "path";
 import { formatUnits } from "viem";
 import dotenv from "dotenv";
 import {
-  getTimestampsBlocks,
   PROTOCOLS_TOKENS,
   aggregateBounties,
   collectAllTokens,
@@ -14,11 +13,9 @@ import {
 } from "../utils/reportUtils";
 import { getClient } from "../utils/getClients";
 import { getSdFXSTransfersOnFraxtal } from "./fraxtalFetcher";
+import { readSdFxsInput } from "../sdTkns/sdFxsSafety";
 
 dotenv.config();
-
-const WEEK = 604800;
-const currentPeriod = Math.floor(Date.now() / 1000 / WEEK) * WEEK;
 
 interface ClaimedBounties {
   timestamp1: number;
@@ -161,18 +158,15 @@ function processRawTokenBounties(
 
 // TODO: Fetch swaps on mainnet to not rely on usd values (can be wrong in case of price changes)
 async function main() {
+  if (process.argv[2] !== "--input" || !process.argv[3]) throw new Error("Usage: generateReportFrax --input <reviewed-period.json>");
+  const input = readSdFxsInput(process.argv[3]);
+  const currentPeriod = input.period;
   const protocol = "frax";
   const publicClient = await getClient(1);
 
-  // Get block numbers and timestamps
-  const { blockNumber1, blockNumber2 } = await getTimestampsBlocks(
-    publicClient,
-    0
-  );
-
   // Fetch sdFXS amount from Fraxtal
   console.log("Fetching sdFXS transfers on Fraxtal...");
-  const sdFxsTransfers = await getSdFXSTransfersOnFraxtal(currentPeriod);
+  const sdFxsTransfers = await getSdFXSTransfersOnFraxtal({ fromBlock: input.fraxtalFromBlock, toBlock: input.fraxtalToBlock });
   const totalSdFxsAmount = Number(formatUnits(sdFxsTransfers.amount, 18));
   console.log(`Total sdFXS amount for distribution: ${totalSdFxsAmount}`);
 
@@ -375,4 +369,4 @@ async function main() {
   }
 }
 
-main().catch(console.error);
+if (require.main === module) main().catch(error => { console.error(error); process.exitCode = 1; });

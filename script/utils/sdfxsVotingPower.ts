@@ -172,7 +172,8 @@ export function canComputeSdFxsVotingPower(proposal: SnapshotProposal): boolean 
 
 export async function getSdFxsVotingPower(
   proposal: SnapshotProposal,
-  inputAddresses: string[]
+  inputAddresses: string[],
+  pinnedDestinationBlock?: bigint
 ): Promise<Record<string, number>> {
   const strategy = findSdFxsStrategy(proposal);
   if (!strategy) {
@@ -219,7 +220,17 @@ export async function getSdFxsVotingPower(
   const destinationClient = await getClient(Number(targetChainId));
   const snapshotBlock = BigInt(proposal.snapshot);
   const scoringContracts = await getScoringContracts(mainnetClient, snapshotBlock);
-  const destinationBlock = await getDestinationChainBlock(snapshotBlock, targetChainId, mainnetClient);
+  const destinationBlock = pinnedDestinationBlock ?? await getDestinationChainBlock(snapshotBlock, targetChainId, mainnetClient);
+  if (pinnedDestinationBlock !== undefined) {
+    const [source, destination, next] = await Promise.all([
+      mainnetClient.getBlock({ blockNumber: snapshotBlock }),
+      destinationClient.getBlock({ blockNumber: destinationBlock }),
+      destinationClient.getBlock({ blockNumber: destinationBlock + 1n }),
+    ]);
+    if (destination.timestamp > source.timestamp || next.timestamp <= source.timestamp) {
+      throw new Error("Pinned sdFXS destination block does not bracket the Snapshot timestamp");
+    }
+  }
 
   const mainnetBlocks = getPreviousBlocks(
     Number(snapshotBlock),
