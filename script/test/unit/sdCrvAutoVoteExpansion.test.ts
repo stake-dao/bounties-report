@@ -19,7 +19,9 @@ const ts = 1780000000;
 const pooled = "0x" + "aa".repeat(20), direct = "0x" + "bb".repeat(20), zero = "0x" + "cc".repeat(20);
 const gaugeA = "0x" + "11".repeat(20), gaugeB = "0x" + "22".repeat(20);
 const proposal = {
-  id: "proposal", space: { id: SDCRV_SPACE }, created: ts + 10, start: ts + 20,
+  id: "proposal", author: AUTO_VOTER_DELEGATION_ADDRESS,
+  space: { id: SDCRV_SPACE, admins: [], members: [AUTO_VOTER_DELEGATION_ADDRESS] },
+  created: ts + 10, start: ts + 20,
   end: ts + 300, snapshot: "5", choices: [gaugeA, gaugeB].map(g => "Gauge - " + g.slice(0, 17) + "…"),
 };
 const strategy = { name: "delegation", network: "1", params: {} };
