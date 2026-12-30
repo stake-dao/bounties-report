@@ -92,11 +92,8 @@ export async function reconstructSdCrvAutoVote(
   }
   const strategies = await getProposalStrategies(proposal.id);
   const client = await getClient(1);
-  const [creationBlock, voteBlock] = await Promise.all([
-    blockAtOrBefore(client, proposal.created),
-    blockAtOrBefore(client, accepted),
-  ]);
-  const accounts = await getSdCrvAutoVoteRegistrations(client, creationBlock, voteBlock);
+  const voteBlock = await blockAtOrBefore(client, accepted);
+  const accounts = await getSdCrvAutoVoteRegistrations(client, BigInt(proposal.snapshot), voteBlock);
 
   // Match the original producer's 17-character prefixes and Unicode ellipsis.
   const gauges = new Map<string, number>();

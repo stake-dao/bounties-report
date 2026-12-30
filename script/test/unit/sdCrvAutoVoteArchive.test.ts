@@ -14,7 +14,7 @@ function provider() {
 }
 
 describe("sdCRV archive eligibility and preferences", () => {
-  it("only requests preferences for wallets delegated at proposal creation", async () => {
+  it("only requests preferences for wallets delegated at the snapshot block", async () => {
     const { client, multicall, readContract } = provider();
     multicall.mockResolvedValueOnce([zeroAddress, AUTO_VOTER_DELEGATION_ADDRESS]).mockResolvedValueOnce([prefs]);
     expect(await registrations(client, 123n, 150n)).toEqual([{ voter: user, registration: prefs }]);
