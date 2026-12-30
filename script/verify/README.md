@@ -26,6 +26,7 @@ export type Protocol = "vlCVX" | "bounties" | "spectra" | "frax" | "all";
 Registered scripts:
 
 - vlCVX distribution, reward flow, claims completeness, delegation artifact coherence, and on-chain delegator recomputation.
+- vlCVX Tuesday sudden changes (`script/vlCVX/verify/delegatorsMovers.ts`, not a gate): wallets whose payout moved 20% or more against the median wallet, each with its on-chain cause. The models analyse it and warn on a change with no cause.
 - bounty report verification through `verifyBountiesReport.ts`.
 - sdSPECTRA distribution verification through `verifySpectraDistribution.ts`.
 - frax-only bounty verification (the sdFXS gate) — `verifyBountiesReport.ts --only frax`.

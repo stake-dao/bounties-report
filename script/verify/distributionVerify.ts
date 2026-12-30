@@ -165,6 +165,14 @@ Only frax is in scope here — curve/fxn are deliberately excluded from the sdFX
 Delegation model (since the 2026-08 on-chain cutover): the delegation artifact spans EVERY on-chain delegate voter — Stake DAO's delegation wallets AND third-party delegates (e.g. Votium/Union). Membership = wallets with CONTRIBUTING WEIGHT in their delegate's applied vote (GaugeVoteHelper replay), NOT raw voting power: a delegator who self-voted, synced late, or re-delegated legitimately drops out. Wallet counts are therefore far larger than pre-cutover single-delegate lists and week-over-week membership can shift with vote behavior — judge against the two delegator gates' output, not against raw-VP intuitions.
 If a RUN CONTEXT block names the run, apply its rule directly; only when it is absent infer day-of-week from the "Week:" header date. Apply the rule above before flagging any forwarder-related drift.
 
+Sudden changes in the Tuesday payout (script "vlCVX Delegators Sudden Changes"):
+The script lists each wallet whose sCRVUSD payout moved 20% or more against the median wallet since the previous Tuesday (▼ down, ▲ up), followed by the cause it read on chain.
+- Every cause except UNEXPLAINED is the holder's own action: an expired lock, a relock, a direct vote, a changed delegate or forwarding. These lines are not issues and do not lower the verdict. On a new vote about a fifth of the wallets move this way (58 and 61 of ~330 on the two December 2026 rounds).
+- A line with UNEXPLAINED, or a "not analysed" count, is a warning: give the count in issues.
+- When the header says "Same vote as the previous week", weights did not move, so any listed change other than SINGLE_PLATFORM_MIX is a warning.
+- When the "Pot:" line moved more than 30%, say so in cross_check_notes and check it against the Reward Flow and Pot Reconciliation outputs.
+- Write one cross_check_notes entry with the counts and the leading causes, as in "61 sudden changes (20 down, 41 up): 19 expired locks, 38 more vlCVX, 0 unexplained; 111,810 CVX expired and not relocked". Support answers holders from that line.
+
 CSV mismatch triage for vlCVX:
 1. CSV diff≠0 + token NOT in merkle → CRITICAL FAIL: funds computed but never distributed.
 2. CSV diff≠0 + token IS in merkle  → WARNING only: known cause — isWrapped=true bounties on Arbitrum/Base votemarket-v2 produce unwrapped tokens that bypass the CSV generator. Funds reached delegators correctly.
@@ -296,6 +304,7 @@ script_notes:
   - "* delegation artifact" → delegate + wallet counts, e.g. "4 delegates, 918 wallets: 346 fwd / 572 non-fwd"
   - "* RPC delegators" → recomputation outcome, e.g. "918 wallets wei-exact, forwarding flags match"
   - "* delegation timing" → snapshot block(s), e.g. "block 24741454 (ETH) / 43867680 (Base)"
+  - "* Delegators Sudden Changes" → down/up counts + unexplained, e.g. "20 down, 41 up, 0 unexplained"
   - "Bounties Report Verification" → gauge/CSV counts or failure, e.g. "42 gauges, 3 CSVs"
 
 week_context:
@@ -306,7 +315,7 @@ week_context:
 ## VERDICT RULES
 - "pass" (confidence ≥ 0.9): all ✅, zero ❌, cross-checks consistent
 - "fail" (any confidence): missing required files, invalid merkle root, delegation address in merkle, BigInt group-split mismatch, delegation artifact vs on-chain recomputation mismatch (wallet set, wei amounts, or forwarding groups), CSV diff≠0 AND token NOT in merkle
-- "warning": non-critical only — optional file absent, week-over-week >20% change, CSV diff≠0 BUT token IS in merkle, cross-script count discrepancy <5%, ⚠️ RPC warnings where counts still match`;
+- "warning": non-critical only — optional file absent, week-over-week >20% change (on the Tuesday delegators payout, only a change the "Sudden Changes" script marks UNEXPLAINED), CSV diff≠0 BUT token IS in merkle, cross-script count discrepancy <5%, ⚠️ RPC warnings where counts still match`;
 
   const context = PROTOCOL_CONTEXT[protocol as keyof typeof PROTOCOL_CONTEXT];
   if (context) return `${basePrompt}\n\n${context}`;

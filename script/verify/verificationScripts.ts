@@ -90,6 +90,16 @@ const SCRIPTS: VerifyScript[] = [
     protocols: ["vlCVX", "all"],
     gate: true,
   },
+  {
+    // Not a gate: an expired lock halves a payout without being an error.
+    // Lists each wallet whose Tuesday payout moved 20% or more against the
+    // median wallet with the on-chain fact that explains it, for the models
+    // to analyse. Self-skips on Thursday runs (no Tuesday breakdown yet).
+    label: "vlCVX Delegators Sudden Changes",
+    path: "script/vlCVX/verify/delegatorsMovers.ts",
+    args: (ts) => ["--timestamp", String(ts)],
+    protocols: ["vlCVX", "all"],
+  },
   // ── bounties report ─────────────────────────────────────────
   {
     label: "Bounties Report Verification",

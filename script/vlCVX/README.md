@@ -164,3 +164,16 @@ pnpm tsx script/vlCVX/verify/rewardFlow.ts --timestamp 1771459200
 pnpm tsx script/vlCVX/verify/verifyDelegators.ts --timestamp 1771459200 --gauge-type all
 pnpm tsx script/vlCVX/verify/delegators-rpc.ts --timestamp 1771459200 --gauge-type all
 ```
+
+### Why did a wallet get less this Tuesday?
+
+```bash
+pnpm tsx script/vlCVX/verify/delegatorsMovers.ts --timestamp 1798070400
+```
+
+Lists every wallet whose sCRVUSD payout moved 20% or more against the median
+wallet since the previous Tuesday, with the cause read on chain: an expired
+lock (and whether it is still not relocked), a relock that came after the
+delegate voted, a direct vote, a changed delegate or forwarding. Read-only,
+writes nothing. On 29 December 2026 it explained all 61 changes; 13 wallets
+held 111,810 expired CVX they had not relocked.
