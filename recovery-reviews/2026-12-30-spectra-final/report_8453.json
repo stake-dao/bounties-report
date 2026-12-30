@@ -1,0 +1,2000 @@
+{
+  "status": "PREPARED, NOT PUBLISHED",
+  "chainId": 8453,
+  "distributor": "0x665d334388012d17F1d197dE72b7b708ffCCB67d",
+  "block": "77330994",
+  "blockHash": "0x82f3640c8afe7a60f2f55eb16849f72c9657cc520c8efe6396d524ce15f8b720",
+  "liveRoot": "0xfdb36a9a1086aa271e4afeaf33131fb0ee4d4cb620a19e20c81eaf57fba60623",
+  "finalRoot": "0xfc00dc7573f2f1fc4f1265bf95627ffd74a5e6024c127c07ccdb8532b786493c",
+  "sdSpectraOwed": "318059225469378516830922",
+  "overCredited": [
+    {
+      "account": "0x7af047104423541De128D214E175fAC2C6E2db34",
+      "excess": "22467142856308395413"
+    },
+    {
+      "account": "0x12f2d2d8Ff313aFc60Ce2C13a34CddD5bf8305c6",
+      "excess": "2742888182436362985"
+    },
+    {
+      "account": "0x7759493614f617d56b3593513e0c3E1A92aB996C",
+      "excess": "123957848186220825381"
+    },
+    {
+      "account": "0x9f2B20A772246960810045905B7daccf960eE288",
+      "excess": "110727233126444095594"
+    },
+    {
+      "account": "0xF60De76791c2F09995df52Aa1c6e2E7DcF1E75d7",
+      "excess": "220377813524026854"
+    },
+    {
+      "account": "0xb5C443bc3C15003D85EC77f526D1AFF5343eD4b7",
+      "excess": "313836389805055933"
+    }
+  ],
+  "solvency": [
+    {
+      "symbol": "WETH",
+      "token": "0x4200000000000000000000000000000000000006",
+      "decimals": 18,
+      "balance": "167287784181472947",
+      "owedBefore": "44848211394702444",
+      "credited": "122439572786770498",
+      "owedAfter": "167287784181472942",
+      "left": "5"
+    },
+    {
+      "symbol": "SPECTRA",
+      "token": "0x64FCC3A02eeEba05Ef701b7eed066c6ebD5d4E51",
+      "decimals": 18,
+      "balance": "5302158218399792166145",
+      "owedBefore": "5301158218399787321872",
+      "credited": "0",
+      "owedAfter": "5301158218399787321872",
+      "left": "1000000000004844273"
+    },
+    {
+      "symbol": "GHO",
+      "token": "0x6Bb7a212910682DCFdbd5BCBb3e28FB4E8da10Ee",
+      "decimals": 18,
+      "balance": "296171686836752514",
+      "owedBefore": "296171686836436294",
+      "credited": "0",
+      "owedAfter": "296171686836436294",
+      "left": "316220"
+    },
+    {
+      "symbol": "USDC",
+      "token": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+      "decimals": 6,
+      "balance": "3304786",
+      "owedBefore": "2304712",
+      "credited": "0",
+      "owedAfter": "2304712",
+      "left": "1000074"
+    },
+    {
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "decimals": 18,
+      "balance": "1585649290839280383161250",
+      "owedBefore": "1267850494523328980777364",
+      "credited": "317798796315951402383839",
+      "owedAfter": "1585649290839280383161203",
+      "left": "47"
+    }
+  ],
+  "rows": [
+    {
+      "account": "0x2260fBf050Dcabc8636e3b502821159ab13fE364",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "2856431642293582801154862",
+      "after": "3100372271070608534149228",
+      "credit": "243940628777025732994366",
+      "claimed": "1844264543385710889913527",
+      "claimableAfter": "1256107727684897644235701"
+    },
+    {
+      "account": "0xC5200D72E6d3cBb471A6692d7425abe3A0c781Af",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "563367764745505393861450",
+      "after": "591750343417486061069442",
+      "credit": "28382578671980667207992",
+      "claimed": "492278753505520263739225",
+      "claimableAfter": "99471589911965797330217"
+    },
+    {
+      "account": "0x5275817b74021E97c980E95EdE6bbAc0D0d6f3a2",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "78450048947778578583362",
+      "after": "89503799164751640456645",
+      "credit": "11053750216973061873283",
+      "claimed": "78450048947778578583362",
+      "claimableAfter": "11053750216973061873283"
+    },
+    {
+      "account": "0xaa17879e7cac3AEE12D6aa568691e638EF0C57f0",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "71726182072352475238778",
+      "after": "81060183017227889705778",
+      "credit": "9334000944875414467000",
+      "claimed": "71726182072352475238778",
+      "claimableAfter": "9334000944875414467000"
+    },
+    {
+      "account": "0xb0e83C2D71A991017e0116d58c5765Abc57384af",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "43016297036428362443839",
+      "after": "50552866150194319966748",
+      "credit": "7536569113765957522909",
+      "claimed": "43016297036428362443839",
+      "claimableAfter": "7536569113765957522909"
+    },
+    {
+      "account": "0x3C89C4dda1B985F049F92D0B91875EF12486C94E",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "14240991288932865338373",
+      "after": "15995954926574070260301",
+      "credit": "1754963637641204921928",
+      "claimed": "751981385566438664876",
+      "claimableAfter": "15243973541007631595425"
+    },
+    {
+      "account": "0x612356EA7E7F2D9d9BDC1aF83043Eb6f14061Dd4",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "26868572141744233305196",
+      "after": "28612252904008726144448",
+      "credit": "1743680762264492839252",
+      "claimed": "2585835527193238849559",
+      "claimableAfter": "26026417376815487294889"
+    },
+    {
+      "account": "0x7F91B4A29bFdCDb09E6250E218BbD010eD44CFA1",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "10892740875320424050636",
+      "after": "12616261613321675494154",
+      "credit": "1723520738001251443518",
+      "claimed": "10892740875320424050636",
+      "claimableAfter": "1723520738001251443518"
+    },
+    {
+      "account": "0x321516d8fe2083EEEba69A1babB8Fd7969493B1B",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "7932714043616323915854",
+      "after": "9395151718424865174801",
+      "credit": "1462437674808541258947",
+      "claimed": "0",
+      "claimableAfter": "9395151718424865174801"
+    },
+    {
+      "account": "0x54c9cB3AC40EF11C56565e8490e7C3b4b17582AF",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "20113799150607846671306",
+      "after": "21117801883601462363033",
+      "credit": "1004002732993615691727",
+      "claimed": "20113799150607846671306",
+      "claimableAfter": "1004002732993615691727"
+    },
+    {
+      "account": "0x83fEBcf72458393A3957cc9793A9F04FF59A3d45",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "7975093887219185819842",
+      "after": "8920495322169142623705",
+      "credit": "945401434949956803863",
+      "claimed": "316060984416644490942",
+      "claimableAfter": "8604434337752498132763"
+    },
+    {
+      "account": "0x009d13E9bEC94Bf16791098CE4E5C168D27A9f07",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "10146701808767327667418",
+      "after": "11027951333999485678264",
+      "credit": "881249525232158010846",
+      "claimed": "4966255083403003447432",
+      "claimableAfter": "6061696250596482230832"
+    },
+    {
+      "account": "0x6206798A980D13d34b7078bE0f95E2f4C3146dD0",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "13787463724528874265277",
+      "after": "14653983089625144203135",
+      "credit": "866519365096269937858",
+      "claimed": "9624168243328139814991",
+      "claimableAfter": "5029814846297004388144"
+    },
+    {
+      "account": "0x4D26f0e78C154f8FDA7AcF6646246Fa135507017",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "7084199205650850450591",
+      "after": "7865739777891061256471",
+      "credit": "781540572240210805880",
+      "claimed": "7084199205650850450591",
+      "claimableAfter": "781540572240210805880"
+    },
+    {
+      "account": "0x87adE546353Bf88Bc84D356EF6983E06c5cCbd2e",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "1697317111204684384051",
+      "after": "2309833980941880222906",
+      "credit": "612516869737195838855",
+      "claimed": "1697317111204684384051",
+      "claimableAfter": "612516869737195838855"
+    },
+    {
+      "account": "0x61fdff48D154c6079E43CBf14027057b367cb3b2",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "7636321036114493154566",
+      "after": "8202404385584859661215",
+      "credit": "566083349470366506649",
+      "claimed": "5852193836215238562578",
+      "claimableAfter": "2350210549369621098637"
+    },
+    {
+      "account": "0xdB02db34221f6116A993B4a70cEFe28b9aFF379B",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "4098726571283858968285",
+      "after": "4569605563289875872649",
+      "credit": "470878992006016904364",
+      "claimed": "0",
+      "claimableAfter": "4569605563289875872649"
+    },
+    {
+      "account": "0x3f43a33Be58a84bfCa084d25328Af4Ae41678620",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "12980554380294746093259",
+      "after": "13398188350599294034798",
+      "credit": "417633970304547941539",
+      "claimed": "12980554380294746093259",
+      "claimableAfter": "417633970304547941539"
+    },
+    {
+      "account": "0xa219712cC2Aaa5AA98CcF2A7ba055231F1752323",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "4275746651331120294351",
+      "after": "4629285885753123393514",
+      "credit": "353539234422003099163",
+      "claimed": "4275746651331120294351",
+      "claimableAfter": "353539234422003099163"
+    },
+    {
+      "account": "0xf06FC197033BD8d2A780438684515BD9E0E9B434",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "4008664618188576265800",
+      "after": "4340822931454890639154",
+      "credit": "332158313266314373354",
+      "claimed": "0",
+      "claimableAfter": "4340822931454890639154"
+    },
+    {
+      "account": "0x3Ac892A09165516D98Ec9C02B95Ff840aB4bAdae",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "4584096976093263655456",
+      "after": "4914678214467633261951",
+      "credit": "330581238374369606495",
+      "claimed": "0",
+      "claimableAfter": "4914678214467633261951"
+    },
+    {
+      "account": "0x89De12B45B4AAC8c2841fa29C03EE3BFaB1DE462",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "643264312393628137094",
+      "after": "965007834562545404531",
+      "credit": "321743522168917267437",
+      "claimed": "0",
+      "claimableAfter": "965007834562545404531"
+    },
+    {
+      "account": "0xfC4B2a62A06cb2E1C6A743E9aE327Bb16977E4c1",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "2645519657564109836517",
+      "after": "2952165139770973654505",
+      "credit": "306645482206863817988",
+      "claimed": "2645519657564109836517",
+      "claimableAfter": "306645482206863817988"
+    },
+    {
+      "account": "0xaB699b1BB3fE0eB9884213AB91D86f06fB33499d",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "4284780202323112706447",
+      "after": "4560720584722923000754",
+      "credit": "275940382399810294307",
+      "claimed": "4284780202323112706447",
+      "claimableAfter": "275940382399810294307"
+    },
+    {
+      "account": "0x53305c8aF6BeC831ac5d497a668Cb9cF466Fc116",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "2294152319843134253115",
+      "after": "2559269205935646685107",
+      "credit": "265116886092512431992",
+      "claimed": "0",
+      "claimableAfter": "2559269205935646685107"
+    },
+    {
+      "account": "0x0EcA5Bd7b78603C3A4B3292914C98b94500f843A",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "1103577411386994460512",
+      "after": "1302125224209613109276",
+      "credit": "198547812822618648764",
+      "claimed": "1103577411386994460512",
+      "claimableAfter": "198547812822618648764"
+    },
+    {
+      "account": "0x2f707265E61300e8290C18E38EbcBd129FB0B0F5",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "144472672376473595737094",
+      "after": "144657003536908201018158",
+      "credit": "184331160434605281064",
+      "claimed": "144472672376473595737094",
+      "claimableAfter": "184331160434605281064"
+    },
+    {
+      "account": "0x19bff1DBDF88B154BE91AF3c9c8542a50f53858e",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "1391411176321498726705",
+      "after": "1549896196436603593457",
+      "credit": "158485020115104866752",
+      "claimed": "0",
+      "claimableAfter": "1549896196436603593457"
+    },
+    {
+      "account": "0xD68C6243C95D72e7e1c1407AD0DCe7C10cB96CD0",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "1415397951004643930724",
+      "after": "1570970851124050182717",
+      "credit": "155572900119406251993",
+      "claimed": "0",
+      "claimableAfter": "1570970851124050182717"
+    },
+    {
+      "account": "0xCA0073964efe7f9422CeB16901018b1DB0cC4785",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "1106616564617918050600",
+      "after": "1257973775521144251631",
+      "credit": "151357210903226201031",
+      "claimed": "0",
+      "claimableAfter": "1257973775521144251631"
+    },
+    {
+      "account": "0x9C56887bB34779DcC0345fc017908655223fAf62",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "632998105259281726385",
+      "after": "763178142459014728807",
+      "credit": "130180037199733002422",
+      "claimed": "632998105259281726385",
+      "claimableAfter": "130180037199733002422"
+    },
+    {
+      "account": "0x69344717556C64DC49A2Ba36267A04efAcF34d27",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "1244846923359062570013",
+      "after": "1373994504686971604727",
+      "credit": "129147581327909034714",
+      "claimed": "0",
+      "claimableAfter": "1373994504686971604727"
+    },
+    {
+      "account": "0x4E151f37CC3355DF367031d7c667d168555901D6",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "1436100561360005123833",
+      "after": "1534187259057854904558",
+      "credit": "98086697697849780725",
+      "claimed": "1054208681922176370520",
+      "claimableAfter": "479978577135678534038"
+    },
+    {
+      "account": "0xF75028beeaF95E861400fCa653ef12dD44C18A48",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "1157246823149163521027",
+      "after": "1252689452941818838912",
+      "credit": "95442629792655317885",
+      "claimed": "0",
+      "claimableAfter": "1252689452941818838912"
+    },
+    {
+      "account": "0xae5eaCAF9C6b9111Fd53034A602c192A04e082ED",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "29315650505800616214296",
+      "after": "29393827433512054289999",
+      "credit": "78176927711438075703",
+      "claimed": "29315650505800616214296",
+      "claimableAfter": "78176927711438075703"
+    },
+    {
+      "account": "0x39dBe03cb40317C066ce14E9f1FF9606a2fF205d",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "452589286801354019562",
+      "after": "530209769330374332577",
+      "credit": "77620482529020313015",
+      "claimed": "452589286801354019562",
+      "claimableAfter": "77620482529020313015"
+    },
+    {
+      "account": "0xA8192F71f0Ec42Bf8cA501E80475E2287Ee54EB1",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "2105140204325555652087",
+      "after": "2179860366561844981893",
+      "credit": "74720162236289329806",
+      "claimed": "1947183312074751679164",
+      "claimableAfter": "232677054487093302729"
+    },
+    {
+      "account": "0x2d78a19E838a88827749571Cf1a0D381Fd563139",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "2344186123582433270867",
+      "after": "2410677230872864952882",
+      "credit": "66491107290431682015",
+      "claimed": "1089118074239405704622",
+      "claimableAfter": "1321559156633459248260"
+    },
+    {
+      "account": "0x39b487c1Fb23FB5cC82fb25A0374049ae42c46C3",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "416374831066559306674",
+      "after": "480209982523812849151",
+      "credit": "63835151457253542477",
+      "claimed": "0",
+      "claimableAfter": "480209982523812849151"
+    },
+    {
+      "account": "0x7060a14A1b1C31Fbd6eb5Ae48230fbdB33a9b72D",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "1086466668909276506480",
+      "after": "1144961650156068566771",
+      "credit": "58494981246792060291",
+      "claimed": "331661557140669658881",
+      "claimableAfter": "813300093015398907890"
+    },
+    {
+      "account": "0x678b5bcaFE38C8B715032c1204230a6d6c2E775B",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "853994388035519847266",
+      "after": "906720187209535760877",
+      "credit": "52725799174015913611",
+      "claimed": "0",
+      "claimableAfter": "906720187209535760877"
+    },
+    {
+      "account": "0x7e1E1c5ac70038a9718431C92A618F01f8DADa18",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "1551671585258550542356",
+      "after": "1585993157130401742683",
+      "credit": "34321571871851200327",
+      "claimed": "1551671585258550542356",
+      "claimableAfter": "34321571871851200327"
+    },
+    {
+      "account": "0x6580B4a8af96532eeE64Fc7079cA9DcD3dd1B815",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "27359803727390353843301",
+      "after": "27392354738576467444266",
+      "credit": "32551011186113600965",
+      "claimed": "25754686126395405985473",
+      "claimableAfter": "1637668612181061458793"
+    },
+    {
+      "account": "0xF0F4A383bD45290b024F062aa2c213b7430A44b6",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "247003503336270973878",
+      "after": "277345561816369400974",
+      "credit": "30342058480098427096",
+      "claimed": "0",
+      "claimableAfter": "277345561816369400974"
+    },
+    {
+      "account": "0xA613877f3A2A73D67c313fB43B740C5f877E98B9",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "227927174342628669209",
+      "after": "255189086761911700864",
+      "credit": "27261912419283031655",
+      "claimed": "0",
+      "claimableAfter": "255189086761911700864"
+    },
+    {
+      "account": "0xe307c873344b6148d3343530820Eb9e741247EC1",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "424742145910966792290",
+      "after": "449710528077466753432",
+      "credit": "24968382166499961142",
+      "claimed": "0",
+      "claimableAfter": "449710528077466753432"
+    },
+    {
+      "account": "0x08f02e21c9293a7c0972eA195A04757850882817",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "126937305198221960740",
+      "after": "149474819539199410483",
+      "credit": "22537514340977449743",
+      "claimed": "91001332521157128282",
+      "claimableAfter": "58473487018042282201"
+    },
+    {
+      "account": "0x380aEcc4Ea3B01073B55aAD8C6a293e57c3762a9",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "276863616794987055492",
+      "after": "297565702052263299713",
+      "credit": "20702085257276244221",
+      "claimed": "97219111427899531921",
+      "claimableAfter": "200346590624363767792"
+    },
+    {
+      "account": "0xA7c03283E48E1bcd70f7C648eA8781fe0F343aE4",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "103203631438681749917",
+      "after": "120911920049558683559",
+      "credit": "17708288610876933642",
+      "claimed": "103203631438681749917",
+      "claimableAfter": "17708288610876933642"
+    },
+    {
+      "account": "0xD4f9FE0039Da59e6DDb21bbb6E84e0C9e83D73eD",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "243216806550829499307",
+      "after": "260152873623243105592",
+      "credit": "16936067072413606285",
+      "claimed": "243216806550829499307",
+      "claimableAfter": "16936067072413606285"
+    },
+    {
+      "account": "0x59512422AF0709c7CaB8285838975Cd8D7C7CE7d",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "37808877712303631180",
+      "after": "52459869742873583123",
+      "credit": "14650992030569951943",
+      "claimed": "37808877712303631180",
+      "claimableAfter": "14650992030569951943"
+    },
+    {
+      "account": "0x79B6bDbB6c29f7cB92a7B254cbF0126CFa3B1b69",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "17116919861489876690",
+      "after": "31615997856257620715",
+      "credit": "14499077994767744025",
+      "claimed": "0",
+      "claimableAfter": "31615997856257620715"
+    },
+    {
+      "account": "0xe57C3DC8c3069243307F218E7D67ec94664E03b7",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "128760775354000533442",
+      "after": "141388974665442524563",
+      "credit": "12628199311441991121",
+      "claimed": "119465536277174129878",
+      "claimableAfter": "21923438388268394685"
+    },
+    {
+      "account": "0xc1AF2a378d98b43C574eB2d021e273935707A3ef",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "230683964735835698420",
+      "after": "243262665832650535189",
+      "credit": "12578701096814836769",
+      "claimed": "0",
+      "claimableAfter": "243262665832650535189"
+    },
+    {
+      "account": "0x48Fb55eD1Fb62ED26274fb805f6444bEa97c1F28",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "779691599834159411814",
+      "after": "791342684954439287244",
+      "credit": "11651085120279875430",
+      "claimed": "627129737335802223527",
+      "claimableAfter": "164212947618637063717"
+    },
+    {
+      "account": "0xDB60b36688df7AB9444f32DdE2d8CEAC4b0040E1",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "6159477702531764426137",
+      "after": "6170318028919353419705",
+      "credit": "10840326387588993568",
+      "claimed": "6159477702531764426137",
+      "claimableAfter": "10840326387588993568"
+    },
+    {
+      "account": "0xcD6bB025184C85b5Fd7Ec971BbFCC8E0ABd8a052",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "21125073435630728030",
+      "after": "30831919970309899490",
+      "credit": "9706846534679171460",
+      "claimed": "8867784763712279754",
+      "claimableAfter": "21964135206597619736"
+    },
+    {
+      "account": "0xaA983Fe498c300094B708c3B48deDE9bd91A0183",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "66484822985350397664",
+      "after": "72767542002000403862",
+      "credit": "6282719016650006198",
+      "claimed": "15807879688465013143",
+      "claimableAfter": "56959662313535390719"
+    },
+    {
+      "account": "0x28EF7B4252aC35266f5a16Af86046356Ce60fad0",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "3354640443248680653746",
+      "after": "3360784152277475330812",
+      "credit": "6143709028794677066",
+      "claimed": "3060188113469534473770",
+      "claimableAfter": "300596038807940857042"
+    },
+    {
+      "account": "0xC0E88f859dE5c9EBDDDd7e5C4c46ab7fcECd65d7",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "19450870609809289164",
+      "after": "24052915783551391060",
+      "credit": "4602045173742101896",
+      "claimed": "19450870609809289164",
+      "claimableAfter": "4602045173742101896"
+    },
+    {
+      "account": "0x1443897239740Fe0771f1c8b5DeBC46432c6F673",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "25367964446004849616",
+      "after": "29626500702222464108",
+      "credit": "4258536256217614492",
+      "claimed": "0",
+      "claimableAfter": "29626500702222464108"
+    },
+    {
+      "account": "0xdFfcD5e5D9698850C85a06CC027Df41d3e532C5A",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "919061996390525111426",
+      "after": "923291300321661554033",
+      "credit": "4229303931136442607",
+      "claimed": "822415487522627338968",
+      "claimableAfter": "100875812799034215065"
+    },
+    {
+      "account": "0xF4C2949edC28B09fbab45f4f6B15634F4A27df3c",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "1792735208737684597159",
+      "after": "1796667449919209483215",
+      "credit": "3932241181524886056",
+      "claimed": "0",
+      "claimableAfter": "1796667449919209483215"
+    },
+    {
+      "account": "0x3BCB079C336F6Ca8e5a54E6A6F9B591418472daC",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "77604219956448483877",
+      "after": "81384124067215426219",
+      "credit": "3779904110766942342",
+      "claimed": "51506073875366819484",
+      "claimableAfter": "29878050191848606735"
+    },
+    {
+      "account": "0x0A7AA8F19B9c1cd7479b0EC37014A51E45C61AC2",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "20523301276878456214",
+      "after": "23392025419238671203",
+      "credit": "2868724142360214989",
+      "claimed": "0",
+      "claimableAfter": "23392025419238671203"
+    },
+    {
+      "account": "0x161C784b140962FD00c39b26a1a8D282d8d6f01E",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "11716910766527141839",
+      "after": "13870812994182963761",
+      "credit": "2153902227655821922",
+      "claimed": "11716910766527141839",
+      "claimableAfter": "2153902227655821922"
+    },
+    {
+      "account": "0x0661f7963fA984bDFE53F86FCe7b3172D63BEC13",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "65486825896722323848",
+      "after": "67393928636594720158",
+      "credit": "1907102739872396310",
+      "claimed": "0",
+      "claimableAfter": "67393928636594720158"
+    },
+    {
+      "account": "0x48c7e0db3DAd3FE4Eb0513b86fe5C38ebB4E0F91",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "104778688366499748132",
+      "after": "106181569730401898899",
+      "credit": "1402881363902150767",
+      "claimed": "0",
+      "claimableAfter": "106181569730401898899"
+    },
+    {
+      "account": "0x67bF34e82fAd5fa01ADF3f55b986FDd05623D0ee",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "16664354253346481324",
+      "after": "18038728122362190048",
+      "credit": "1374373869015708724",
+      "claimed": "0",
+      "claimableAfter": "18038728122362190048"
+    },
+    {
+      "account": "0x61d7ecE32854CaF46c6304Fd536704EacD4dA256",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "6374286501723051836532",
+      "after": "6375434268922747455724",
+      "credit": "1147767199695619192",
+      "claimed": "6374286501723051836532",
+      "claimableAfter": "1147767199695619192"
+    },
+    {
+      "account": "0x63e7f94ECa7c1D072aAd9026fC5a39d01abC206A",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "827033553860281992034",
+      "after": "827950693728499246652",
+      "credit": "917139868217254618",
+      "claimed": "803530528057473748983",
+      "claimableAfter": "24420165671025497669"
+    },
+    {
+      "account": "0x6CBfb96fb29593B861B2219c5c6fc403ef8A2A76",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "1405184108157926515",
+      "after": "2223054838183823210",
+      "credit": "817870730025896695",
+      "claimed": "890506922683391641",
+      "claimableAfter": "1332547915500431569"
+    },
+    {
+      "account": "0xdf9134f23f39519CB8E5af048873faCfb0154080",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "3799332223234467392",
+      "after": "4402452927117673320",
+      "credit": "603120703883205928",
+      "claimed": "0",
+      "claimableAfter": "4402452927117673320"
+    },
+    {
+      "account": "0xB9c5b78853aE708dA18Ef55B387Ef40C3C165c3e",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "1077077412480042171358",
+      "after": "1077462740994639579627",
+      "credit": "385328514597408269",
+      "claimed": "865850179955403897201",
+      "claimableAfter": "211612561039235682426"
+    },
+    {
+      "account": "0xf29504aeC84dDF9BDC07AAc82003bcAF1F24BEcB",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "327193419292358355983",
+      "after": "327493023908421762176",
+      "credit": "299604616063406193",
+      "claimed": "327193419292358355983",
+      "claimableAfter": "299604616063406193"
+    },
+    {
+      "account": "0xF68d4b506ED84e4c9F30652dA9c511A32Bd1A192",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "1926029411564438603",
+      "after": "2210663030412179379",
+      "credit": "284633618847740776",
+      "claimed": "0",
+      "claimableAfter": "2210663030412179379"
+    },
+    {
+      "account": "0x377762B549E5126763cc2Ef18a20B804B921c2C8",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "700324250027917449773",
+      "after": "700515856807974706001",
+      "credit": "191606780057256228",
+      "claimed": "700324250027917449773",
+      "claimableAfter": "191606780057256228"
+    },
+    {
+      "account": "0x51C278A396C60bf0341A99f8c8C57A3497022dd1",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "5092265661860589085",
+      "after": "5223428344181031283",
+      "credit": "131162682320442198",
+      "claimed": "0",
+      "claimableAfter": "5223428344181031283"
+    },
+    {
+      "account": "0xBBe508a80f201f437Fc1813C5955EA7F5E804035",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "4334036248948704123",
+      "after": "4460251747896725400",
+      "credit": "126215498948021277",
+      "claimed": "0",
+      "claimableAfter": "4460251747896725400"
+    },
+    {
+      "account": "0x93384fC5828F1B7f2A8e5ab58595115CdC09469f",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "28449721482902748024",
+      "after": "28545452338398870476",
+      "credit": "95730855496122452",
+      "claimed": "0",
+      "claimableAfter": "28545452338398870476"
+    },
+    {
+      "account": "0xE36256F2E0caE6E083E307c5e23E5caA21A16adF",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "2869844199294712206306",
+      "after": "2869879232756389011953",
+      "credit": "35033461676805647",
+      "claimed": "2869844199294712206306",
+      "claimableAfter": "35033461676805647"
+    },
+    {
+      "account": "0xAf79312EB821871208ac76A80c8E282f8796964e",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "1345515170929324174",
+      "after": "1374766624253043795",
+      "credit": "29251453323719621",
+      "claimed": "0",
+      "claimableAfter": "1374766624253043795"
+    },
+    {
+      "account": "0x221F2E57b394DE8B14305bC720E406F4886240a9",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "74240952205255943",
+      "after": "83674498274203117",
+      "credit": "9433546068947174",
+      "claimed": "0",
+      "claimableAfter": "83674498274203117"
+    },
+    {
+      "account": "0xA651B9C25cE2359C159846740796c61c5aE0Edce",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "18924735391621175",
+      "after": "23203769083084735",
+      "credit": "4279033691463560",
+      "claimed": "0",
+      "claimableAfter": "23203769083084735"
+    },
+    {
+      "account": "0x6E6cEa0E277D9CfCef9094c5C8713bb52eD600E0",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "57112295293252477778",
+      "after": "57112659613911260994",
+      "credit": "364320658783216",
+      "claimed": "57112295293252477778",
+      "claimableAfter": "364320658783216"
+    },
+    {
+      "account": "0xCb6ad83a90da0887a3560eBc13887532fCde7d23",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "391548979855836",
+      "after": "531337833265657",
+      "credit": "139788853409821",
+      "claimed": "0",
+      "claimableAfter": "531337833265657"
+    },
+    {
+      "account": "0xBabB038737A7Ae0DcA02075E79ed5B7704C29827",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "60598768197434617561088",
+      "after": "60598768197434618281707",
+      "credit": "720619",
+      "claimed": "0",
+      "claimableAfter": "60598768197434618281707"
+    },
+    {
+      "account": "0x5DA07af8913A4EAf09E5F569c20138b658906c17",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "19274329668137178365952",
+      "after": "19274329668137178851438",
+      "credit": "485486",
+      "claimed": "19274329668137178365952",
+      "claimableAfter": "485486"
+    },
+    {
+      "account": "0xBD7e803E1F9FAd009922DA97ff92a92E90d1Aa79",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "35447096353891679937",
+      "after": "35447096353891937521",
+      "credit": "257584",
+      "claimed": "0",
+      "claimableAfter": "35447096353891937521"
+    },
+    {
+      "account": "0xF6CC51953d3f35dc62ef42a336f7BEdb79CB35ec",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "48186445151165175465",
+      "after": "48186445151165362404",
+      "credit": "186939",
+      "claimed": "40296715907263991094",
+      "claimableAfter": "7889729243901371310"
+    },
+    {
+      "account": "0x6411e699c63E60d53b7EcBB778161EB670f628a5",
+      "symbol": "sdSPECTRA",
+      "token": "0x8e7801bAC71E92993f6924e7D767D7dbC5fCE0AE",
+      "before": "8554047285299126118",
+      "after": "8554047285299209923",
+      "credit": "83805",
+      "claimed": "4078272846966094117",
+      "claimableAfter": "4475774438333115806"
+    },
+    {
+      "account": "0x2260fBf050Dcabc8636e3b502821159ab13fE364",
+      "symbol": "WETH",
+      "token": "0x4200000000000000000000000000000000000006",
+      "before": "1640939126119226552",
+      "after": "1755273287127512648",
+      "credit": "114334161008286096",
+      "claimed": "1640939126119226552",
+      "claimableAfter": "114334161008286096"
+    },
+    {
+      "account": "0x6580B4a8af96532eeE64Fc7079cA9DcD3dd1B815",
+      "symbol": "WETH",
+      "token": "0x4200000000000000000000000000000000000006",
+      "before": "43517071582336277",
+      "after": "45283490567935753",
+      "credit": "1766418985599476",
+      "claimed": "43517071582336277",
+      "claimableAfter": "1766418985599476"
+    },
+    {
+      "account": "0x0437EebE530b24e0f1FA95dcBb78AA0c903b3Cd0",
+      "symbol": "WETH",
+      "token": "0x4200000000000000000000000000000000000006",
+      "before": "40134701204188069",
+      "after": "41763825031013226",
+      "credit": "1629123826825157",
+      "claimed": "0",
+      "claimableAfter": "41763825031013226"
+    },
+    {
+      "account": "0x612356EA7E7F2D9d9BDC1aF83043Eb6f14061Dd4",
+      "symbol": "WETH",
+      "token": "0x4200000000000000000000000000000000000006",
+      "before": "33283651914305209",
+      "after": "34634682039121266",
+      "credit": "1351030124816057",
+      "claimed": "33283651914305209",
+      "claimableAfter": "1351030124816057"
+    },
+    {
+      "account": "0x1d9D7711A5f625F5867F81DCb99B39A08C0B10fe",
+      "symbol": "WETH",
+      "token": "0x4200000000000000000000000000000000000006",
+      "before": "20066403387971754",
+      "after": "20880926852634263",
+      "credit": "814523464662509",
+      "claimed": "20066403387971754",
+      "claimableAfter": "814523464662509"
+    },
+    {
+      "account": "0x83fEBcf72458393A3957cc9793A9F04FF59A3d45",
+      "symbol": "WETH",
+      "token": "0x4200000000000000000000000000000000000006",
+      "before": "18506593440450311",
+      "after": "19257802031086527",
+      "credit": "751208590636216",
+      "claimed": "18506593440450311",
+      "claimableAfter": "751208590636216"
+    },
+    {
+      "account": "0x009d13E9bEC94Bf16791098CE4E5C168D27A9f07",
+      "symbol": "WETH",
+      "token": "0x4200000000000000000000000000000000000006",
+      "before": "11298743938168947",
+      "after": "11946758166110989",
+      "credit": "648014227942042",
+      "claimed": "11298743938168947",
+      "claimableAfter": "648014227942042"
+    },
+    {
+      "account": "0x54c9cB3AC40EF11C56565e8490e7C3b4b17582AF",
+      "symbol": "WETH",
+      "token": "0x4200000000000000000000000000000000000006",
+      "before": "11362489432909396",
+      "after": "11823708819420492",
+      "credit": "461219386511096",
+      "claimed": "11362489432909396",
+      "claimableAfter": "461219386511096"
+    },
+    {
+      "account": "0x61fdff48D154c6079E43CBf14027057b367cb3b2",
+      "symbol": "WETH",
+      "token": "0x4200000000000000000000000000000000000006",
+      "before": "10450123977058589",
+      "after": "10874309169759774",
+      "credit": "424185192701185",
+      "claimed": "10450123977058589",
+      "claimableAfter": "424185192701185"
+    },
+    {
+      "account": "0x3Ac892A09165516D98Ec9C02B95Ff840aB4bAdae",
+      "symbol": "WETH",
+      "token": "0x4200000000000000000000000000000000000006",
+      "before": "4638684537442598",
+      "after": "4826975250425023",
+      "credit": "188290712982425",
+      "claimed": "0",
+      "claimableAfter": "4826975250425023"
+    },
+    {
+      "account": "0x7e1E1c5ac70038a9718431C92A618F01f8DADa18",
+      "symbol": "WETH",
+      "token": "0x4200000000000000000000000000000000000006",
+      "before": "1537914902169524",
+      "after": "1606352514453560",
+      "credit": "68437612284036",
+      "claimed": "1537914902169524",
+      "claimableAfter": "68437612284036"
+    },
+    {
+      "account": "0x6Ae7bf291028CCf52991BD020D2Dc121b40bce2A",
+      "symbol": "WETH",
+      "token": "0x4200000000000000000000000000000000000006",
+      "before": "69160063727526",
+      "after": "71967367738836",
+      "credit": "2807304011310",
+      "claimed": "0",
+      "claimableAfter": "71967367738836"
+    },
+    {
+      "account": "0xDF7bdB2D8e3c2c39b9367D887d497d450ad1c597",
+      "symbol": "WETH",
+      "token": "0x4200000000000000000000000000000000000006",
+      "before": "3753245810972",
+      "after": "3905595323865",
+      "credit": "152349512893",
+      "claimed": "0",
+      "claimableAfter": "3905595323865"
+    }
+  ],
+  "weeks": [
+    {
+      "week": 1745452800,
+      "date": "2025-04-24",
+      "vote": "0x677983b7be3e381e97afee8a57777212cd83ad6f40dc0afc55084b23fd864ceb",
+      "voteClosed": "2025-04-22T14:00:00.000Z",
+      "snapshot": 29032926,
+      "pools": {
+        "arbitrumone-sUSDX-07/08/2025": "5290245595000000000000",
+        "ethereum-sw-RLP-06/26/2025": "3950019844000000000000",
+        "ethereum-yvCurve-GHO-USR-08/07/2025": "31331771719000000000000",
+        "ethereum-sw-USR-04/30/2025": "1359606158000000000000",
+        "ethereum-sw-WUSDN-12/19/2025": "2797095617000000000000",
+        "base-sjEUR-03/17/2026": "1327049895000000000000"
+      },
+      "credited": "46055788828000000468209",
+      "creditedToWrongWallets": "2325794"
+    },
+    {
+      "week": 1746057600,
+      "date": "2025-05-01",
+      "vote": "0xa2e97e8918fc47059eadc3072e18475171d53781d395149654f52722aa2c079b",
+      "voteClosed": "2025-04-29T14:00:00.000Z",
+      "snapshot": 29335327,
+      "pools": {
+        "ethereum-sdeUSD-07/22/2025": "5969984160000000000000",
+        "ethereum-yvCurve-GHO-USR-08/07/2025": "24711892118000000000000",
+        "base-yvBal-GHO-USR-10/25/2025": "50040850990000000000000"
+      },
+      "credited": "80722727268000005313217",
+      "creditedToWrongWallets": "5960088"
+    },
+    {
+      "week": 1746662400,
+      "date": "2025-05-08",
+      "vote": "0x8b0a4a4a07a36ade5b1238a0a73212af672b30d1e1373bfb50e575f0b078b430",
+      "voteClosed": "2025-05-06T14:00:00.000Z",
+      "snapshot": 29637727,
+      "pools": {
+        "ethereum-asdCRV-12/26/2025": "2244720090000000000000",
+        "ethereum-sDOLA-01/06/2026": "34331301820000000000000",
+        "arbitrumone-sUSDX-07/08/2025": "15643375379000000000000",
+        "ethereum-yvCurve-GHO-USR-08/07/2025": "13024445358000000000000",
+        "ethereum-sw-WUSDN-12/19/2025": "12310927624000000000000",
+        "base-yvBal-GHO-USR-10/25/2025": "5203245827000000000000"
+      },
+      "credited": "82758016097999999674016",
+      "creditedToWrongWallets": "1908721"
+    },
+    {
+      "week": 1747267200,
+      "date": "2025-05-15",
+      "vote": "0x0e9486a5d77e2f448328f65866fe149567a482f3969800dd1e61fbd514ae90b7",
+      "voteClosed": "2025-05-13T14:00:00.000Z",
+      "snapshot": 29940126,
+      "pools": {
+        "ethereum-sDOLA-01/06/2026": "4188549908000000000000",
+        "arbitrumone-sUSDX-07/08/2025": "2832785765000000000000",
+        "ethereum-sw-inwstETHs-07/20/2025": "38063063905000000000000",
+        "ethereum-yvCurve-GHO-USR-08/07/2025": "23069982167000000000000",
+        "base-sjEUR-03/17/2026": "5594370579000000000000",
+        "base-yvBal-GHO-USR-10/25/2025": "46197391455000000000000"
+      },
+      "credited": "119946143779000003048024",
+      "creditedToWrongWallets": "313836389810739024"
+    },
+    {
+      "week": 1747872000,
+      "date": "2025-05-22",
+      "vote": "0x532ebf0c8dcd3e14e68c2bea473715d9d36cb0083fbf165bdcf1eb2ee99849b6",
+      "voteClosed": "2025-05-20T14:00:00.000Z",
+      "snapshot": 30242527,
+      "pools": {
+        "arbitrumone-sUSDX-07/08/2025": "13243265951000000000000",
+        "ethereum-sw-RLP-06/26/2025": "14249020767000000000000",
+        "ethereum-yvCurve-GHO-USR-08/07/2025": "37699281147000000000000",
+        "ethereum-sw-WUSDN-12/19/2025": "18679249254000000000000",
+        "base-yvBal-GHO-USR-10/25/2025": "39354157498000000000000"
+      },
+      "credited": "123224974617000005455643",
+      "creditedToWrongWallets": "6476775"
+    },
+    {
+      "week": 1748476800,
+      "date": "2025-05-29",
+      "vote": "0x791834dcfab78703bb929b326b8fbc4be505a8c3128b26fc896bad8888814384",
+      "voteClosed": "2025-05-27T16:00:00.000Z",
+      "snapshot": 30544927,
+      "pools": {
+        "ethereum-sDOLA-01/06/2026": "14564657867000000000000",
+        "arbitrumone-sUSDX-07/08/2025": "22814510542000000000000",
+        "sonic-wOS-07/23/2025": "29612848715000000000000",
+        "ethereum-sw-WUSDN-12/19/2025": "23106358267000000000000",
+        "ethereum-cUSDO-06/13/2025": "11027774099000000000000"
+      },
+      "credited": "101126149489999994291919",
+      "creditedToWrongWallets": "1753732"
+    },
+    {
+      "week": 1749081600,
+      "date": "2025-06-05",
+      "vote": "0xd2a0b810e306e58994164a4b76226b8e76be3b3d41c48a64f932c18071bc5914",
+      "voteClosed": "2025-06-03T14:00:00.000Z",
+      "snapshot": 30847328,
+      "pools": {
+        "ethereum-asdCRV-12/26/2025": "12526820030000000000000",
+        "arbitrumone-sUSDX-07/08/2025": "33597162430000000000000",
+        "ethereum-sw-WUSDN-12/19/2025": "39610162858000000000000",
+        "ethereum-cUSDO-06/13/2025": "22219186940000000000000"
+      },
+      "credited": "107953332257999993107671",
+      "creditedToWrongWallets": "70749"
+    },
+    {
+      "week": 1749686400,
+      "date": "2025-06-12",
+      "vote": "0x81560c564c6a1e3c4a131a2e13522fc59c83689f4ae16515bad852eaaa9de2f6",
+      "voteClosed": "2025-06-10T16:00:00.000Z",
+      "snapshot": 31149727,
+      "pools": {
+        "arbitrumone-sUSDX-07/08/2025": "18786844117000000000000",
+        "ethereum-yvCurve-GHO-USR-08/07/2025": "35958713880000000000000",
+        "ethereum-sw-csUSDL-07/23/2025": "2339385199000000000000",
+        "ethereum-sw-WUSDN-12/19/2025": "2755468047000000000000",
+        "base-sjEUR-03/17/2026": "3881371300000000000000",
+        "base-yvBal-GHO-USR-10/25/2025": "36610183960000000000000"
+      },
+      "credited": "100331966503000008263400",
+      "creditedToWrongWallets": "53071685069535482342"
+    },
+    {
+      "week": 1750291200,
+      "date": "2025-06-19",
+      "vote": "0x36bfd13c48026d872015f699b048c76a987a21e5cad83b1a49d164624fa2d5a1",
+      "voteClosed": "2025-06-17T14:00:00.000Z",
+      "snapshot": 31452127,
+      "pools": {
+        "ethereum-sDOLA-01/06/2026": "11996274566000000000000",
+        "sonic-wOS-07/23/2025": "6942525556000000000000",
+        "ethereum-sw-RLP-06/26/2025": "2833695223000000000000",
+        "ethereum-sw-WUSDN-12/19/2025": "10677151903000000000000",
+        "base-cUSDO-07/15/2025": "2054374065000000000000",
+        "ethereum-cUSDO-11/20/2025": "5314056719000000000000"
+      },
+      "credited": "39818078032000005027163",
+      "creditedToWrongWallets": "5140966"
+    },
+    {
+      "week": 1750896000,
+      "date": "2025-06-26",
+      "vote": "0xb572f83270001d6dff344ee81929b722b310a951bf977ccf526276afa60f871f",
+      "voteClosed": "2025-06-24T14:00:00.000Z",
+      "snapshot": 31754527,
+      "pools": {
+        "arbitrumone-sUSDX-07/08/2025": "15087186668000000000000",
+        "ethereum-sw-WUSDN-12/19/2025": "43436646114000000000000",
+        "base-sjEUR-03/17/2026": "20227781757000000000000",
+        "ethereum-sBOLD-12/10/2025": "62327575481000000000000"
+      },
+      "credited": "141079190020000000219958",
+      "creditedToWrongWallets": "3252384"
+    },
+    {
+      "week": 1751500800,
+      "date": "2025-07-03",
+      "vote": "0x0529c6f2497da95882607ebc091c735cafa53a077fc9c9576ae2b1e729b830ab",
+      "voteClosed": "2025-07-01T14:00:00.000Z",
+      "snapshot": 32056928,
+      "pools": {
+        "ethereum-sdeUSD-07/22/2025": "5160614210000000000000",
+        "ethereum-yvCurve-GHO-USR-08/07/2025": "3461047623000000000000",
+        "base-sjEUR-03/17/2026": "3946936485000000000000",
+        "base-yvBal-GHO-USR-10/25/2025": "7479683118000000000000",
+        "base-cUSDO-07/15/2025": "6915276134000000000000",
+        "ethereum-sw-stkGHO-10/04/2025": "4132299137000000000000",
+        "ethereum-cUSDO-11/20/2025": "11285015868000000000000",
+        "sonic-lstRZR-12/14/2025": "2763121796000000000000"
+      },
+      "credited": "45143994371000008648031",
+      "creditedToWrongWallets": "8765369"
+    },
+    {
+      "week": 1752105600,
+      "date": "2025-07-10",
+      "vote": "0x7f79b89dc5441282f0a8849b610ccf6cfdae7bd683db52200661eb90d5621adc",
+      "voteClosed": "2025-07-08T14:00:00.000Z",
+      "snapshot": 32359326,
+      "pools": {
+        "ethereum-sw-inwstETHs-07/20/2025": "758938515000000000000",
+        "ethereum-sw-csUSDL-07/23/2025": "10535092281000000000000",
+        "ethereum-sw-WUSDN-12/19/2025": "16832134485000000000000",
+        "ethereum-cUSDO-11/20/2025": "8822954017000000000000"
+      },
+      "credited": "36949119297999996218067",
+      "creditedToWrongWallets": "17222"
+    },
+    {
+      "week": 1752710400,
+      "date": "2025-07-17",
+      "vote": "0xaaad591775496722f3b63f254f9b980c7d2bac23f242acf09afbec9b10fff7f8",
+      "voteClosed": "2025-07-15T14:00:00.000Z",
+      "snapshot": 32661727,
+      "pools": {
+        "ethereum-asdCRV-12/26/2025": "5428200886000000000000",
+        "ethereum-ynETHx-02/04/2026": "1639405251000000000000",
+        "ethereum-sw-WUSDN-12/19/2025": "7803990995000000000000",
+        "base-yvBal-GHO-USR-10/25/2025": "1394229367000000000000",
+        "base-cUSDO-07/15/2025": "5416347078000000000000"
+      },
+      "credited": "21682173576999999125324",
+      "creditedToWrongWallets": "386330"
+    },
+    {
+      "week": 1753315200,
+      "date": "2025-07-24",
+      "vote": "0x31a027867679dd2fca3bee7c311c7a7af1f94ea9d4cd73fd954d7c5e03f633d2",
+      "voteClosed": "2025-07-22T14:00:00.000Z",
+      "snapshot": 32964126,
+      "pools": {
+        "sonic-wOS-07/23/2025": "3962778730000000000000",
+        "ethereum-yvCurve-GHO-USR-08/07/2025": "2772718811000000000000",
+        "base-yvBal-GHO-USR-10/25/2025": "3181604802000000000000",
+        "ethereum-sw-stkGHO-10/04/2025": "4238855967000000000000",
+        "ethereum-sBOLD-12/10/2025": "2407512125000000000000"
+      },
+      "credited": "16563470435000000366499",
+      "creditedToWrongWallets": "1108633"
+    },
+    {
+      "week": 1753920000,
+      "date": "2025-07-31",
+      "vote": "0x07467f1bbe8682b6469f7f0ce0375f5888ef972a875e23a118e8fe7d1314a84d",
+      "voteClosed": "2025-07-29T14:00:00.000Z",
+      "snapshot": 33266527,
+      "pools": {
+        "ethereum-sw-RLP-09/30/2025": "9129663110000000000000",
+        "ethereum-sw-WUSDN(USDN)-01/18/2026": "3102931053000000000000",
+        "ethereum-yvCurve-GHO-USR(GHOUSR)-01/18/2026": "2144691834000000000000",
+        "ethereum-sDOLA(DOLA)-01/21/2026": "5888682708000000000000",
+        "base-sjEUR(jEURx)-07/16/2026": "2336712598000000000000",
+        "sonic-wOS(OS)-01/15/2026": "3239657064000000000000"
+      },
+      "credited": "25842338366999996783918",
+      "creditedToWrongWallets": "731864704682881526938"
+    },
+    {
+      "week": 1754524800,
+      "date": "2025-08-07",
+      "vote": "0x9822746910d134b744bee95fec7e494f18a0238e0dacd35378b0d464a5cab25f",
+      "voteClosed": "2025-08-05T14:00:00.000Z",
+      "snapshot": 33568927,
+      "pools": {
+        "ethereum-sw-stkGHO-10/04/2025": "5859944281000000000000",
+        "ethereum-sw-RLP-09/30/2025": "5251365417000000000000",
+        "ethereum-yvCurve-GHO-USR(GHOUSR)-01/18/2026": "4829397314000000000000",
+        "base-yvBal-GHO-USR(Aave GHO-USR)-01/18/2026": "4778255224000000000000"
+      },
+      "credited": "20718962235999998130946",
+      "creditedToWrongWallets": "163730"
+    },
+    {
+      "week": 1755129600,
+      "date": "2025-08-14",
+      "vote": "0x3445cc690ddb8db92c2aaa2e15b0d5f5257cfac236a5166d4ff6736614fa5b0e",
+      "voteClosed": "2025-08-12T14:00:00.000Z",
+      "snapshot": 33871328,
+      "pools": {
+        "ethereum-sw-stkGHO-10/04/2025": "7512008592000000000000",
+        "ethereum-cUSDO-11/20/2025": "4160201435000000000000",
+        "ethereum-sw-RLP-09/30/2025": "20886834315000000000000",
+        "ethereum-yvCurve-GHO-USR(GHOUSR)-01/18/2026": "5222470754000000000000",
+        "base-yvBal-GHO-USR(Aave GHO-USR)-01/18/2026": "6164787306000000000000"
+      },
+      "credited": "43946302402000002612465",
+      "creditedToWrongWallets": "4058531"
+    },
+    {
+      "week": 1755734400,
+      "date": "2025-08-21",
+      "vote": "0xca1209e6470e579a852ceb7957e223753d7bebe15bf9426e895862bd89d0ce6f",
+      "voteClosed": "2025-08-19T14:00:00.000Z",
+      "snapshot": 34173727,
+      "pools": {
+        "ethereum-sw-stkGHO-10/04/2025": "8005067480000000000000",
+        "ethereum-yvCurve-GHO-USR(GHOUSR)-01/18/2026": "27016770613000000000000",
+        "base-yvBal-GHO-USR(Aave GHO-USR)-01/18/2026": "3689748541000000000000",
+        "hemi-sw-bfBTC(hemiBTC)-10/17/2025": "3336066186000000000000"
+      },
+      "credited": "42047652820000005572160",
+      "creditedToWrongWallets": "6176196"
+    },
+    {
+      "week": 1756339200,
+      "date": "2025-08-28",
+      "vote": "0xb750bcc6b59a01de11a24951f4326b6cc7c0ff51ca7e5aff671c1c3a6c9f8f19",
+      "voteClosed": "2025-08-26T14:00:00.000Z",
+      "snapshot": 34476127,
+      "pools": {
+        "ethereum-sw-stkGHO-10/04/2025": "49776367256000000000000",
+        "ethereum-sw-WUSDN(USDN)-01/18/2026": "13655612615000000000000",
+        "ethereum-yvCurve-GHO-USR(GHOUSR)-01/18/2026": "18207481408000000000000",
+        "wanchaintestnet-sw-kHYPE(WHYPE)-01/28/2026": "13674303209000000000000"
+      },
+      "credited": "95313764487999963747107",
+      "creditedToWrongWallets": "11099"
+    },
+    {
+      "week": 1756944000,
+      "date": "2025-09-04",
+      "vote": "0x87c681ccc258ccb0e8e40c18691b58c98d62763fd74c50f7c52cb7f98a1bc23c",
+      "voteClosed": "2025-09-02T14:00:00.000Z",
+      "snapshot": 34778529,
+      "pools": {
+        "ethereum-sw-stkGHO-10/04/2025": "34014721105000000000000",
+        "ethereum-yvCurve-GHO-USR(GHOUSR)-01/18/2026": "18101126817000000000000",
+        "base-yvBal-GHO-USR(Aave GHO-USR)-01/18/2026": "27794534275000000000000",
+        "hemi-sw-bfBTC(hemiBTC)-10/17/2025": "10970500316000000000000",
+        "base-smWETH-12/19/2025": "6839373188000000000000",
+        "wanchaintestnet-sUSDp(USDp)-01/24/2026": "355812426000000000000"
+      },
+      "credited": "98076068127000009506949",
+      "creditedToWrongWallets": "10839526"
+    },
+    {
+      "week": 1757548800,
+      "date": "2025-09-11",
+      "vote": "0x7e40a12f83f3fdc52ac45432044d6714ca35182c19deae0c7081f63649eec9d2",
+      "voteClosed": "2025-09-09T14:00:00.000Z",
+      "snapshot": 35080927,
+      "pools": {
+        "ethereum-sw-WUSDN(USDN)-01/18/2026": "6761245402000000000000",
+        "base-smWETH-12/19/2025": "20511381926000000000000",
+        "hype-sw-liquidHYPE(WHYPE)-10/30/2025": "4810321850000000000000",
+        "hype-sw-hbUSDT(USD₮0)-12/18/2025": "5435054090000000000000"
+      },
+      "credited": "37518003267999997172636",
+      "creditedToWrongWallets": "663392"
+    },
+    {
+      "week": 1758153600,
+      "date": "2025-09-18",
+      "vote": "0xf2f1ff075f42376e9981805c97e469775a51a706971b7643a79e3ce5711e8550",
+      "voteClosed": "2025-09-16T14:00:00.000Z",
+      "snapshot": 35383328,
+      "pools": {
+        "ethereum-sw-stkGHO-10/04/2025": "15082650456000000000000",
+        "ethereum-sw-WUSDN(USDN)-01/18/2026": "5371462112000000000000",
+        "ethereum-yvCurve-GHO-USR(GHOUSR)-01/18/2026": "10282072042000000000000",
+        "base-sjEUR(jEURx)-07/16/2026": "10999155432000000000000",
+        "base-yvBal-GHO-USR(Aave GHO-USR)-01/18/2026": "9273396054000000000000",
+        "hemi-sw-bfBTC(hemiBTC)-10/17/2025": "9877389675000000000000",
+        "base-smWETH-12/19/2025": "9547726475000000000000",
+        "hype-sw-hbUSDT(USD₮0)-12/18/2025": "4552493443000000000000"
+      },
+      "credited": "74986345689000016255287",
+      "creditedToWrongWallets": "17082049"
+    },
+    {
+      "week": 1758758400,
+      "date": "2025-09-25",
+      "vote": "0x150986916b45f802bd75757cac3bef6bb55ed7ac880476ed106d2b59e5de09e6",
+      "voteClosed": "2025-09-23T14:00:00.000Z",
+      "snapshot": 35685727,
+      "pools": {
+        "ethereum-sw-stkGHO-10/04/2025": "28028131890000000000000",
+        "ethereum-sw-WUSDN(USDN)-01/18/2026": "5879524314000000000000",
+        "ethereum-yvCurve-GHO-USR(GHOUSR)-01/18/2026": "18549549786000000000000",
+        "base-yvBal-GHO-USR(Aave GHO-USR)-01/18/2026": "17897507739000000000000",
+        "base-smWETH-12/19/2025": "7480501984000000000000"
+      },
+      "credited": "77835215712999996468518",
+      "creditedToWrongWallets": "211422"
+    },
+    {
+      "week": 1759363200,
+      "date": "2025-10-02",
+      "vote": "0xd0b1af1284a282fcdb2b14dbb6e6d21057fe62f77869f9d655c640a1ce89635b",
+      "voteClosed": "2025-09-30T14:00:00.000Z",
+      "snapshot": 35988127,
+      "pools": {
+        "ethereum-sw-WUSDN(USDN)-01/18/2026": "11156754860000000000000",
+        "hemi-sw-bfBTC(hemiBTC)-10/17/2025": "9693742380000000000000"
+      },
+      "credited": "20850497239999996145392",
+      "creditedToWrongWallets": "90914"
+    },
+    {
+      "week": 1759968000,
+      "date": "2025-10-09",
+      "vote": "0x6be817a3157659b686a954abe2d8e737443139218f91809c890121ae86a8107e",
+      "voteClosed": "2025-10-07T14:00:00.000Z",
+      "snapshot": 36290526,
+      "pools": {
+        "ethereum-sw-WUSDN(USDN)-01/18/2026": "4563848770000000000000",
+        "ethereum-yvCurve-GHO-USR(GHOUSR)-01/18/2026": "11507009008000000000000",
+        "base-sjEUR(jEURx)-07/16/2026": "12994707831000000000000",
+        "base-yvBal-GHO-USR(Aave GHO-USR)-01/18/2026": "12465495521000000000000",
+        "ethereum-sw-stkGHO(GHO)-01/31/2026": "18711174075000000000000"
+      },
+      "credited": "60242235204999996398736",
+      "creditedToWrongWallets": "1072178"
+    },
+    {
+      "week": 1760572800,
+      "date": "2025-10-16",
+      "vote": "0xea19c026f80b0c8c4278a62c0898d659e3f5e1a18156d025179d379cc7fd4966",
+      "voteClosed": "2025-10-14T14:00:00.000Z",
+      "snapshot": 36592928,
+      "pools": {
+        "ethereum-sw-WUSDN(USDN)-01/18/2026": "6205914593000000000000",
+        "ethereum-yvCurve-GHO-USR(GHOUSR)-01/18/2026": "17296144426000000000000",
+        "base-yvBal-GHO-USR(Aave GHO-USR)-01/18/2026": "17938462004000000000000",
+        "ethereum-sw-stkGHO(GHO)-01/31/2026": "26749047654000000000000"
+      },
+      "credited": "68189568676999989307429",
+      "creditedToWrongWallets": "1099862"
+    },
+    {
+      "week": 1761177600,
+      "date": "2025-10-23",
+      "vote": "0x6b193fc45d32c870842caad9cda66a6fc92b18ac6a71b97c78ffbf1721565d8e",
+      "voteClosed": "2025-10-21T14:00:00.000Z",
+      "snapshot": 36895327,
+      "pools": {
+        "ethereum-sw-WUSDN(USDN)-01/18/2026": "12508986600000000000000",
+        "ethereum-yvCurve-GHO-USR(GHOUSR)-01/18/2026": "36887677864000000000000",
+        "base-yvBal-GHO-USR(Aave GHO-USR)-01/18/2026": "37473235917000000000000",
+        "hype-sw-wVLP(USD₮0)-02/18/2026": "10342467751000000000000",
+        "ethereum-sw-stkGHO(GHO)-01/31/2026": "56089966692000000000000"
+      },
+      "credited": "153302334824000041943756",
+      "creditedToWrongWallets": "44448115"
+    },
+    {
+      "week": 1761782400,
+      "date": "2025-10-30",
+      "vote": "0x73452706ea2075d894fcebfdd52552713310e36b972ba031b8cd4421cb2f823b",
+      "voteClosed": "2025-10-28T15:00:00.000Z",
+      "snapshot": 37197726,
+      "pools": {
+        "ethereum-sw-WUSDN(USDN)-01/18/2026": "14115574247000000000000",
+        "ethereum-yvCurve-GHO-USR(GHOUSR)-01/18/2026": "30026766927000000000000",
+        "base-sjEUR(jEURx)-07/16/2026": "26819453431000000000000",
+        "base-yvBal-GHO-USR(Aave GHO-USR)-01/18/2026": "30501665684000000000000",
+        "ethereum-sw-stkGHO(GHO)-01/31/2026": "44075885192000000000000"
+      },
+      "credited": "145539345480999990672457",
+      "creditedToWrongWallets": "692102"
+    },
+    {
+      "week": 1762387200,
+      "date": "2025-11-06",
+      "vote": "0xe0570e96599e92c9f09b046f6853197fcb2d5d3ae95b5497242f7f3a12dc89c1",
+      "voteClosed": "2025-11-04T15:00:00.000Z",
+      "snapshot": 37500126,
+      "pools": {
+        "ethereum-sw-WUSDN(USDN)-01/18/2026": "22825103152000000000000"
+      },
+      "credited": "22825103152000002910335",
+      "creditedToWrongWallets": "116036595007309578100"
+    },
+    {
+      "week": 1762992000,
+      "date": "2025-11-13",
+      "vote": "0xb6d4eb1876312fe4e50991409c36b59b66c8fe24d2cf6c992f2518c52dbcca4d",
+      "voteClosed": "2025-11-11T15:00:00.000Z",
+      "snapshot": 37802525,
+      "pools": {
+        "ethereum-sw-WUSDN(USDN)-01/18/2026": "10360971989000000000000",
+        "ethereum-yvCurve-GHO-USR(GHOUSR)-01/18/2026": "12426057283000000000000",
+        "base-sjEUR(jEURx)-07/16/2026": "21008442038000000000000",
+        "base-yvBal-GHO-USR(Aave GHO-USR)-01/18/2026": "12208052919000000000000",
+        "ethereum-sw-stkGHO(GHO)-01/31/2026": "36167657692000000000000"
+      },
+      "credited": "92171181921000025532891",
+      "creditedToWrongWallets": "26745230"
+    },
+    {
+      "week": 1763596800,
+      "date": "2025-11-20",
+      "vote": "0x2163919cb2bc61150b4fffbfa1eadccfb4af1a01a8faf24744026b4bb3a1c471",
+      "voteClosed": "2025-11-18T15:00:00.000Z",
+      "snapshot": 38104927,
+      "pools": {
+        "ethereum-sw-WUSDN(USDN)-01/18/2026": "19479724886000000000000",
+        "ethereum-yvCurve-GHO-USR(GHOUSR)-01/18/2026": "21945325496000000000000",
+        "base-yvBal-GHO-USR(Aave GHO-USR)-01/18/2026": "21654281827000000000000",
+        "ethereum-sw-stkGHO(GHO)-01/31/2026": "43286501039000000000000"
+      },
+      "credited": "106365833248000010035564",
+      "creditedToWrongWallets": "11838447"
+    },
+    {
+      "week": 1764201600,
+      "date": "2025-11-27",
+      "vote": "0xa9640e626ee6447d71ddb16b9f3c604602a4072f386cc93af53fa00eb451f7bc",
+      "voteClosed": "2025-11-25T15:00:00.000Z",
+      "snapshot": 38407327,
+      "pools": {
+        "ethereum-sw-WUSDN(USDN)-01/18/2026": "18552900330000000000000",
+        "ethereum-yvCurve-GHO-USR(GHOUSR)-01/18/2026": "22297007007000000000000",
+        "base-sjEUR(jEURx)-07/16/2026": "31896239310000000000000",
+        "base-yvBal-GHO-USR(Aave GHO-USR)-01/18/2026": "21812047046000000000000",
+        "ethereum-sw-stkGHO(GHO)-01/31/2026": "43721895865000000000000"
+      },
+      "credited": "138280089557999952216317",
+      "creditedToWrongWallets": "1961869777545357122631"
+    },
+    {
+      "week": 1764806400,
+      "date": "2025-12-04",
+      "vote": "0x74998ac42943bdae46b271d5275fc678d11d4766e2661161f2581b56cbfc93b1",
+      "voteClosed": "2025-12-02T15:00:00.000Z",
+      "snapshot": 38709726,
+      "pools": {
+        "ethereum-sw-WUSDN(USDN)-01/18/2026": "16118192749000000000000",
+        "base-sjEUR(jEURx)-07/16/2026": "59604660287000000000000",
+        "base-yvBal-GHO-USR(Aave GHO-USR)-01/18/2026": "11069623308000000000000",
+        "ethereum-sw-stkGHO(GHO)-01/31/2026": "31167497695000000000000"
+      },
+      "credited": "117959974038999966090754",
+      "creditedToWrongWallets": "118157"
+    },
+    {
+      "week": 1765411200,
+      "date": "2025-12-11",
+      "vote": "0x257f5c916d99b4c06b61072f534b085b71e5f3c42433409856999b2b3efe68ae",
+      "voteClosed": "2025-12-09T15:00:00.000Z",
+      "snapshot": 39012126,
+      "pools": {
+        "ethereum-sw-WUSDN(USDN)-01/18/2026": "20719925583000000000000",
+        "base-yvBal-GHO-USR(Aave GHO-USR)-01/18/2026": "21943879550000000000000",
+        "ethereum-sw-stkGHO(GHO)-01/31/2026": "40442472795000000000000"
+      },
+      "credited": "83106277927999984411197",
+      "creditedToWrongWallets": "544980"
+    },
+    {
+      "week": 1766016000,
+      "date": "2025-12-18",
+      "vote": "0x4f61519d14c705dfb7e2300d8c824d141fc63da948f61c7cf7de3f572119d777",
+      "voteClosed": "2025-12-16T15:00:00.000Z",
+      "snapshot": 39314526,
+      "pools": {
+        "ethereum-sw-WUSDN(USDN)-01/18/2026": "26233205966000000000000",
+        "base-sjEUR(jEURx)-07/16/2026": "55465922175000000000000",
+        "ethereum-sw-stkGHO(GHO)-01/31/2026": "29519746847000000000000"
+      },
+      "credited": "29519746846999992272747",
+      "creditedToWrongWallets": "0"
+    },
+    {
+      "week": 1766620800,
+      "date": "2025-12-25",
+      "vote": "0xbe673acfbd5f8e88b53c028d8b005c00a92db2d4d8c65fe9cc0faa4296f5ef74",
+      "voteClosed": "2025-12-23T15:00:00.000Z",
+      "snapshot": 39616927,
+      "pools": {
+        "ethereum-sw-stkGHO(GHO)-01/31/2026": "32027109092000000000000",
+        "katana-yvvbUSDC(vbUSDC)-02/13/2026": "71881011573000000000000"
+      },
+      "credited": "103908120664999980901764",
+      "creditedToWrongWallets": "897865"
+    },
+    {
+      "week": 1767225600,
+      "date": "2026-01-01",
+      "vote": "0x1a2bbd978f1aafe9500d32ae5e0465b05587d30a420138c55454c01055a15d3f",
+      "voteClosed": "2025-12-30T15:00:00.000Z",
+      "snapshot": 39919327,
+      "pools": {
+        "ethereum-sw-WUSDN(USDN)-01/18/2026": "24746396351000000000000",
+        "katana-yvvbUSDC(vbUSDC)-02/13/2026": "27737096122000000000000"
+      },
+      "credited": "52483492472999979549490",
+      "creditedToWrongWallets": "0"
+    },
+    {
+      "week": 1767830400,
+      "date": "2026-01-08",
+      "vote": "0x0435bbec344d7e865e3c69ab5386749d1d4c91550f359937c60f37d2e5c43435",
+      "voteClosed": "2026-01-06T15:00:00.000Z",
+      "snapshot": 40221726,
+      "pools": {
+        "ethereum-sw-WUSDN(USDN)-01/18/2026": "40704127211000000000000",
+        "base-sjEUR(jEURx)-07/16/2026": "13187541240000000000000"
+      },
+      "credited": "53891668450999998273448",
+      "creditedToWrongWallets": "224942"
+    },
+    {
+      "week": 1768435200,
+      "date": "2026-01-15",
+      "vote": "0x48a8292bc84a1224335341c3cd20087ac75e841ae39b08db69948aad627ee03f",
+      "voteClosed": "2026-01-13T15:00:00.000Z",
+      "snapshot": 40524127,
+      "pools": {
+        "katana-yvvbUSDC(vbUSDC)-02/13/2026": "14245057450000000000000"
+      },
+      "credited": "14245057450000001084545",
+      "creditedToWrongWallets": "160131902414487918441"
+    },
+    {
+      "week": 1769040000,
+      "date": "2026-01-22",
+      "vote": "0x03d553daebaef9d5e0949bab1c445d34d0223894345aaa73536cb41b068e1861",
+      "voteClosed": "2026-01-20T15:00:00.000Z",
+      "snapshot": 40826527,
+      "pools": {
+        "katana-yvvbUSDC(vbUSDC)-02/13/2026": "18015521576000000000000",
+        "katana-AUSD(AUSD)-02/13/2026": "7558345538000000000000"
+      },
+      "credited": "25573867113999997005109",
+      "creditedToWrongWallets": "20420"
+    },
+    {
+      "week": 1769644800,
+      "date": "2026-01-29",
+      "vote": "0x8a01debfcd64764f4261bf9a9adf6875273bf9fda5dda226d385d838353bd6c5",
+      "voteClosed": "2026-01-27T15:00:00.000Z",
+      "snapshot": 41128927,
+      "pools": {
+        "ethereum-sw-WUSDN(USDN)-01/12/2027": "113053285684000000000000",
+        "ethereum-STAK(yn-RWA/USD)-10/15/2026": "19473356988000000000000"
+      },
+      "credited": "132526642672000026980052",
+      "creditedToWrongWallets": "456215844639178166098"
+    },
+    {
+      "week": 1770249600,
+      "date": "2026-02-05",
+      "vote": "0x0346775a1ef8355bafdc01cee849f106525327a4bcb034f7f05af73233765484",
+      "voteClosed": "2026-02-03T15:00:00.000Z",
+      "snapshot": 41431327,
+      "pools": {
+        "base-sjEUR(jEURx)-07/16/2026": "73269274378000000000000",
+        "ethereum-sw-WUSDN(USDN)-01/12/2027": "35279412925000000000000"
+      },
+      "credited": "108548687303000020843458",
+      "creditedToWrongWallets": "22986754"
+    },
+    {
+      "week": 1770854400,
+      "date": "2026-02-12",
+      "vote": "0x69b49dc2fe5faa8c16c0cbbb0af9e3eb7d499419309d0945603d27a8bae2f96c",
+      "voteClosed": "2026-02-10T15:00:00.000Z",
+      "snapshot": 41733727,
+      "pools": {
+        "ethereum-sw-WUSDN(USDN)-01/12/2027": "62162817242000000000000",
+        "ethereum-STAK(yn-RWA/USD)-10/15/2026": "21937361250000000000000"
+      },
+      "credited": "84100178491999995771972",
+      "creditedToWrongWallets": "879126"
+    },
+    {
+      "week": 1771459200,
+      "date": "2026-02-19",
+      "vote": "0xf2c058d93d93f5f0928dc8308fae03ad29d3b431159c29eec7299af10d7c5277",
+      "voteClosed": "2026-02-17T15:00:00.000Z",
+      "snapshot": 42036127,
+      "pools": {
+        "base-sjEUR(jEURx)-07/16/2026": "7596890974000000000000",
+        "ethereum-sw-WUSDN(USDN)-01/12/2027": "66576143008000000000000"
+      },
+      "credited": "66576143007999992620411",
+      "creditedToWrongWallets": "0"
+    },
+    {
+      "week": 1772064000,
+      "date": "2026-02-26",
+      "vote": "0x3d44bee6e18ab130afc74c7dab327bb0ebbce18a6a83021343e56fdceb6aa027",
+      "voteClosed": "2026-02-24T15:00:00.000Z",
+      "snapshot": 42338527,
+      "pools": {
+        "base-sjEUR(jEURx)-07/16/2026": "21433151281000000000000",
+        "ethereum-sw-WUSDN(USDN)-01/12/2027": "40779876596000000000000"
+      },
+      "credited": "62213027877000015780122",
+      "creditedToWrongWallets": "13588787412093949970"
+    },
+    {
+      "week": 1772668800,
+      "date": "2026-03-05",
+      "vote": "0xa43c0097d9e4c077e7883ba94772d7409aa501245608ae6431cf93b6d1e4abcf",
+      "voteClosed": "2026-03-04T11:00:00.000Z",
+      "snapshot": 42640927,
+      "pools": {
+        "base-sjEUR(jEURx)-07/16/2026": "30962308887000000000000",
+        "ethereum-sw-WUSDN(USDN)-01/12/2027": "73446976677000000000000"
+      },
+      "credited": "104409285564000034355798",
+      "creditedToWrongWallets": "740788348222652291860"
+    },
+    {
+      "week": 1773273600,
+      "date": "2026-03-12",
+      "vote": "0xe90752956149b4a72b11f6b31910be8d7d63b85fc270da70b2c5b86c3b0711b0",
+      "voteClosed": "2026-03-10T15:00:00.000Z",
+      "snapshot": 42943327,
+      "pools": {
+        "ethereum-sw-WUSDN(USDN)-01/12/2027": "31462165123000000000000"
+      },
+      "credited": "31462165122999994358814",
+      "creditedToWrongWallets": "55843"
+    },
+    {
+      "week": 1773878400,
+      "date": "2026-03-19",
+      "vote": "0x196652f8e33bbfe2349b8050317400c97953aeebbb9bbd8e81cd2ede2849de54",
+      "voteClosed": "2026-03-17T15:00:00.000Z",
+      "snapshot": 43245727,
+      "pools": {
+        "base-sjEUR(jEURx)-07/16/2026": "59206157768363675222016",
+        "ethereum-sw-WUSDN(USDN)-01/12/2027": "19698626295122028726299"
+      },
+      "credited": "59206157767999987754752",
+      "creditedToWrongWallets": "0"
+    },
+    {
+      "week": 1774483200,
+      "date": "2026-03-26",
+      "vote": "0x1ff5d1e05442fabb6f46b7dfe7330f7484d9cdad34cbb4acf500eb1052faea43",
+      "voteClosed": "2026-03-24T15:00:00.000Z",
+      "snapshot": 43548127,
+      "pools": {
+        "base-sjEUR(jEURx)-07/16/2026": "66634814218000000000000",
+        "ethereum-sw-WUSDN(USDN)-01/12/2027": "22567664798000000000000"
+      },
+      "credited": "89202479016000024392691",
+      "creditedToWrongWallets": "1864337196547984171260"
+    },
+    {
+      "week": 1775088000,
+      "date": "2026-04-02",
+      "vote": "0x6a2a212980a78bc7e1f9ccabaee3b859b476723956799fb1a545143943c1c30d",
+      "voteClosed": "2026-03-31T14:00:00.000Z",
+      "snapshot": 43850527,
+      "pools": {
+        "base-sjEUR(jEURx)-07/16/2026": "46323083416575072534528",
+        "ethereum-sw-WUSDN(USDN)-01/12/2027": "35403924611018291690346"
+      },
+      "credited": "46323083417000008775569",
+      "creditedToWrongWallets": "8262501326788101156"
+    },
+    {
+      "week": 1775692800,
+      "date": "2026-04-09",
+      "vote": "0x3ebf61993678dabebb11b61af5552a175b1426b195372ca3a5fdfc624c337b30",
+      "voteClosed": "2026-04-07T14:00:00.000Z",
+      "snapshot": 44152927,
+      "pools": {
+        "base-sjEUR(jEURx)-07/16/2026": "36987833606000000000000",
+        "ethereum-sw-WUSDN(USDN)-01/12/2027": "27816875484000000000000"
+      },
+      "credited": "64804709089999980838838",
+      "creditedToWrongWallets": "894451478302671188203"
+    },
+    {
+      "week": 1776297600,
+      "date": "2026-04-16",
+      "vote": "0x2d82d6e92a5808a070c90d51a149a06c88cf7b7c297e85eb43eb3091bfb24e66",
+      "voteClosed": "2026-04-14T14:00:00.000Z",
+      "snapshot": 44455327,
+      "pools": {
+        "base-sjEUR(jEURx)-07/16/2026": "39062283448843797412203",
+        "ethereum-sw-WUSDN(USDN)-01/12/2027": "38582262560102920071148"
+      },
+      "credited": "39062283448999997600809",
+      "creditedToWrongWallets": "116748696203050330116"
+    },
+    {
+      "week": 1776902400,
+      "date": "2026-04-23",
+      "vote": "0x759923000b9ef69d5190eb15d2dada9d35586369e724c2511934d0f395faa089",
+      "voteClosed": "2026-04-21T14:00:00.000Z",
+      "snapshot": 44757727,
+      "pools": {
+        "base-sjEUR(jEURx)-07/16/2026": "61511313110541998751744",
+        "ethereum-sw-WUSDN(USDN)-01/12/2027": "36328188594984161096785"
+      },
+      "credited": "0",
+      "creditedToWrongWallets": "0"
+    },
+    {
+      "week": 1777507200,
+      "date": "2026-04-30",
+      "vote": "0xad3fd4ca46dc8e3559bf5479a6d62988249dfb6eb3827d63ec24506c6ae3f902",
+      "voteClosed": "2026-04-28T14:00:00.000Z",
+      "snapshot": 45060127,
+      "pools": {
+        "base-sjEUR(jEURx)-07/16/2026": "40639764734000000000000",
+        "ethereum-sw-WUSDN(USDN)-01/12/2027": "46448902042000000000000"
+      },
+      "credited": "87088666775999975865196",
+      "creditedToWrongWallets": "2717165594712258924335"
+    },
+    {
+      "week": 1778112000,
+      "date": "2026-05-07",
+      "vote": "0xb8b0d52b5f0f57f865502126bbc42d6029f355fc52b064b85debfae59b2b9bc5",
+      "voteClosed": "2026-05-05T14:00:00.000Z",
+      "snapshot": 45362527,
+      "pools": {
+        "base-sjEUR(jEURx)-07/16/2026": "22147185756265117795326",
+        "ethereum-sw-WUSDN(USDN)-01/12/2027": "37483072123155024245305"
+      },
+      "credited": "22147185755999995160270",
+      "creditedToWrongWallets": "2177490767810156733444"
+    },
+    {
+      "week": 1778716800,
+      "date": "2026-05-14",
+      "vote": "0xb189557f4974675a697b00d77f84cadb3a89bdc946f6d31a9ce57ae96e95669e",
+      "voteClosed": "2026-05-12T14:00:00.000Z",
+      "snapshot": 45664927,
+      "pools": {
+        "ethereum-sw-WUSDN(USDN)-01/12/2027": "38139399756463242813904"
+      },
+      "credited": "38582262559999990243896",
+      "creditedToWrongWallets": "442862803536747430022"
+    },
+    {
+      "week": 1779321600,
+      "date": "2026-05-21",
+      "vote": "0x8648ab5c7d2f9a28c286fe84363d63d2f0c14190308141afc3c83b167c8ccbff",
+      "voteClosed": "2026-05-19T14:00:00.000Z",
+      "snapshot": 45967327,
+      "pools": {
+        "ethereum-sw-WUSDN(USDN)-01/12/2027": "61623969095388325819483"
+      },
+      "credited": "61685716558999982731818",
+      "creditedToWrongWallets": "134639043523298064250"
+    },
+    {
+      "week": 1780531200,
+      "date": "2026-06-04",
+      "vote": "0x341dd8eb0c80da62b4e313d0b1865d12bb61e81751cd204cd78b1bb0745d4992",
+      "voteClosed": "2026-06-02T14:00:00.000Z",
+      "snapshot": 46572127,
+      "pools": {
+        "base-sjEUR(jEURx)-07/16/2026": "78930284882000000000000"
+      },
+      "credited": "78930284881999975137825",
+      "creditedToWrongWallets": "119003657480259811763"
+    },
+    {
+      "week": 1781136000,
+      "date": "2026-06-11",
+      "vote": "0xb749bde8d2edf756cc75c357efbb760bc004bb0216768d5db1d53648ad84bb38",
+      "voteClosed": "2026-06-09T14:00:00.000Z",
+      "snapshot": 46874526,
+      "pools": {
+        "base-sjEUR(jEURx)-07/16/2026": "41848558760000000000000"
+      },
+      "credited": "41848558759999988158017",
+      "creditedToWrongWallets": "40559876110098110039"
+    },
+    {
+      "week": 1781740800,
+      "date": "2026-06-18",
+      "vote": "0x8adee8ec6e9554f2d8a7595139ca8975f0dcc761f50c2a927c7ab8956525e907",
+      "voteClosed": "2026-06-16T14:00:00.000Z",
+      "snapshot": 47176927,
+      "pools": {
+        "base-sjEUR(jEURx)-07/16/2026": "49951713347000000000000"
+      },
+      "credited": "49951713346999980510942",
+      "creditedToWrongWallets": "116617300670011519140"
+    }
+  ]
+}
