@@ -10,7 +10,10 @@
  * generator drops such lines and restarts from `claimed`, so it does not
  * recover that excess from future credits.
  *
- * Usage: pnpm tsx script/vlCVX/reset_recredit/build.ts <8453|42161> <block> <outDir>
+ * Usage: pnpm tsx script/vlCVX/reset_recredit/build.ts <8453|42161> <block> <outDir> [--repay-advance]
+ *
+ * --repay-advance (Base only) also returns the 33 CRV that 0xa008 sent to the
+ * distributor on 2025-09-06. Use it only if the CRV top-up covers them.
  */
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -19,6 +22,7 @@ import { createPublicClient, erc20Abi, getAddress, http, parseAbi } from "viem";
 import { arbitrum, base } from "viem/chains";
 import { MerkleData } from "../../interfaces/MerkleData";
 import { generateMerkleTree } from "../../shared/merkle/generateMerkleTree";
+import { findMerkleMatchingRoot } from "../../utils/merkle/findPreviousMerkle";
 import { computeRoot, toPairMap } from "../../verify/invariants/artifact";
 
 const DISTRIBUTOR = "0x000000006feeE0b7a0564Cd5CeB283e10347C4Db";
@@ -27,6 +31,7 @@ const EYWA = "0x7A10F506E4c7658e6AD15Fdf0443d450B7FA80D7";
 const USDC_ARB = "0xaf88d065e77c8cC2239327C5EDb3A432268e5831";
 const W41D7 = getAddress("0x41D7E3dA4678ac1f5B7f607c9f6f2140b87AdC7c".toLowerCase());
 const W181A = getAddress("0x181ae03A7F3F320eC1255c913C9cb63fcE12F77A".toLowerCase());
+const WA008 = getAddress("0xa0081a1037b577fe97b06fddb4bb309c4e70a89f");
 const W148D = getAddress("0x148dc00744E59EaE4AdE9e46d116b15A05fFda0c".toLowerCase());
 
 interface Lost { root: string; file: string; only?: string[] }
@@ -65,16 +70,16 @@ const flat = (data: MerkleData) => {
 };
 
 async function main() {
-  const [chainId, block, outDir] = process.argv.slice(2);
+  const [chainId, block, outDir, flag] = process.argv.slice(2);
   const config = CONFIG[chainId];
-  assert(config && /^\d+$/.test(block ?? "") && outDir, "usage: build.ts <8453|42161> <block> <outDir>");
+  assert(config && /^\d+$/.test(block ?? "") && outDir && (!flag || (chainId === "8453" && flag === "--repay-advance")), "usage: build.ts <8453|42161> <block> <outDir> [--repay-advance]");
   const at = { blockNumber: BigInt(block) };
   const client = createPublicClient({ chain: config.chain, transport: http(config.rpc, { retryCount: 5 }) });
 
-  const liveFile = load(`bounties-reports/latest/vlCVX/vlcvx_merkle_${chainId}.json`);
-  assert.equal(computeRoot(toPairMap(liveFile)), liveFile.merkleRoot);
   const root = await client.readContract({ address: DISTRIBUTOR, abi, functionName: "root", ...at });
-  assert.equal(root, liveFile.merkleRoot, "latest/ is not the live list: rebuild from the new one");
+  const resolved = findMerkleMatchingRoot(Number((await client.getBlock(at)).timestamp), `vlCVX/vlcvx_merkle_${chainId}.json`, root);
+  assert(resolved.foundAt, `no archived list matches the live root ${root}`);
+  const liveFile = resolved.data;
   const live = flat(liveFile);
 
   const lost = new Map<string, bigint>();
@@ -89,11 +94,15 @@ async function main() {
       lost.set(key, (lost.get(key) ?? 0n) + amount);
     }
   }
-  for (const [a, t, delta] of config.corrections) {
+  const corrections = [...config.corrections];
+  if (flag) corrections.push([WA008, CRV, 33n * 10n ** 18n, "advance sent to the distributor on 2025-09-06, tx 0x773acb69, block 35187617"]);
+  for (const [a, t, delta] of corrections) {
     const key = `${a}:${t}`;
     assert(lost.has(key), `${key} has nothing to correct`);
     lost.set(key, lost.get(key)! + delta);
   }
+
+  assert([...lost].some(([key, amount]) => (live.get(key) ?? 0n) < amount), "the live list already restores the lost amounts");
 
   const keys = [...new Set([...live.keys(), ...lost.keys()])].sort();
   const pairs = keys.map((k) => k.split(":") as [`0x${string}`, `0x${string}`]);
@@ -143,14 +152,15 @@ async function main() {
   const header = await client.getBlock(at);
   const report = {
     status: "PREPARED, NOT PUBLISHED", chainId: Number(chainId), block, blockHash: header.hash, liveRoot: root, correctedRoot: merkle.merkleRoot,
-    corrections: config.corrections.map(([account, token, wei, reason]) => ({ account, token, wei, reason })), residue,
+    corrections: corrections.map(([account, token, wei, reason]) => ({ account, token, wei, reason })), residue,
     solvency: Object.values(totals).map((t) => ({ ...t, margin: t.balance - t.claimable - t.recredited })), rows, overpaid,
   };
   const json = (v: unknown) => JSON.stringify(v, (_, x) => (typeof x === "bigint" ? x.toString() : x), 2) + "\n";
+  const suffix = flag ? "_repay-advance" : "";
   fs.mkdirSync(outDir, { recursive: true });
-  fs.writeFileSync(path.join(outDir, `vlcvx_merkle_${chainId}.json`), json(merkle));
-  fs.writeFileSync(path.join(outDir, `report_${chainId}.json`), json(report));
-  console.log(chainId, "live", root, "corrected", merkle.merkleRoot, "wallets", new Set(rows.map((r) => r.account)).size, "pairs", rows.length);
+  fs.writeFileSync(path.join(outDir, `vlcvx_merkle_${chainId}${suffix}.json`), json(merkle));
+  fs.writeFileSync(path.join(outDir, `report_${chainId}${suffix}.json`), json(report));
+  console.log(chainId + suffix, "live", root, "corrected", merkle.merkleRoot, "wallets", new Set(rows.map((r) => r.account)).size, "pairs", rows.length);
   for (const t of report.solvency) { const f = (x: bigint) => (Number(x) / 10 ** (t.decimals as number)).toFixed(6); console.log(" ", t.symbol, "balance", f(t.balance), "claimable", f(t.claimable), "recredit", f(t.recredited), "margin", f(t.margin), `(${t.margin})`); }
 }
 main().catch((error) => { console.error(error); process.exit(1); });

@@ -1,8 +1,8 @@
 {
   "status": "PREPARED, NOT PUBLISHED",
   "chainId": 42161,
-  "block": "538110175",
-  "blockHash": "0x02460b8c48b71934a8a01d333f3f646b5e21093083bc3f74b941e90cda897f77",
+  "block": "538111195",
+  "blockHash": "0x8782b44f6de3a1af0721b4a8034182d6ee4ab735ba03d3bd3fdff25dbb373833",
   "liveRoot": "0xb0301de26e3644691154c562c8b7fed7d11fe0fce560567c5c763caf42ddf0c6",
   "correctedRoot": "0xf7f8043778cf586f27874f1043c82556f3ec6a0e629dc27fe02ddc402f99f0a9",
   "corrections": [
