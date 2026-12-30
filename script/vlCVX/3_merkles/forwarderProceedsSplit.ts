@@ -27,14 +27,21 @@ export function readProceeds(receipt: TransactionReceipt, transfer: ScrvUsdTrans
 	let input: { token: string; amount: bigint } | undefined;
 	let received = 0n, swapped = false, deposited = false, minted = 0n, total = 0n;
 	const invalid = () => new Error(`Unmatched sale or deposit in ${txHash}`);
+	const vault = getAddress(fromVotium ? VOTIUM_FORWARDER : VLCVX_RECIPIENT);
 	for (const log of parseEventLogs({ abi: events, logs: receipt.logs, strict: true })) {
 		const token = getAddress(log.address);
 		if (log.removed) throw invalid();
 		if (log.eventName === "Transfer") {
 			const { from, to, value } = log.args;
 			if (to === SWAP_EXECUTOR) {
-				if (input || !value || from !== getAddress(fromVotium ? VOTIUM_FORWARDER : VLCVX_RECIPIENT)) throw invalid();
+				if (input || !value || from !== vault) throw invalid();
 				input = { token, amount: value };
+			} else if (token === CRVUSD && to === getAddress(ALL_MIGHT_V2) && from === vault) {
+				// crvUSD needs no sale: its vault sends it straight to AllMight.
+				if (input || !value) throw invalid();
+				input = { token, amount: value };
+				received = value;
+				swapped = true;
 			} else if (token === CRVUSD && to === getAddress(ALL_MIGHT_V2)) {
 				if (!input || received || !value) throw invalid();
 				received = value;
