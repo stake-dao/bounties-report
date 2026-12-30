@@ -30,7 +30,7 @@ import { VLCVX_DELEGATORS_RECIPIENT, DELEGATION_RECIPIENT } from "../utils/const
 import processReport from "./processReport";
 import { debug, sampleArray, isDebugEnabled } from "../utils/logger";
 import { WETH_CHAIN_IDS } from "../utils/constants";
-import { loadCompletion, provenEvents, settledOutsideReport, verifySources, verifyReportEvents } from "./guardCompletion";
+import { claimedSdPull, loadCompletion, provenEvents, settledOutsideReport, verifySources, verifyReportEvents } from "./guardCompletion";
 
 dotenv.config();
 
@@ -584,10 +584,12 @@ async function main() {
   }
   const guardBasisTotal = Object.values(guardBasis).reduce((a, b) => a + b, 0);
   const guardFlowActive = guardSwaps.length > 0 || Boolean(completion && guardNativeFromBotmarket > 0);
-  // sd the guard pulled from the votemarket recipient inside a fire, per tx
-  // (proof records): delivered as is, never split over the proceeds.
+  // Claimed sd the guard pulled from the votemarket recipient inside a fire, per
+  // tx (proof records): delivered as is, never split over the proceeds.
+  const pulledTotal = Number(completion?.sdPulled ?? "0");
+  const claimedShare = completion && pulledTotal > 0 ? Number(claimedSdPull(completion)) / pulledTotal : 0;
   const guardPulledByTx = new Map<string, number>(
-    (completion?.transactions ?? []).map((record) => [record.hash.toLowerCase(), Number(record.sdPulled ?? "0") / 1e18])
+    (completion?.transactions ?? []).map((record) => [record.hash.toLowerCase(), (Number(record.sdPulled ?? "0") / 1e18) * claimedShare])
   );
   const guardPulledSd = (hash: string) => guardPulledByTx.get((hash || "").toLowerCase()) || 0;
   if (isDebugEnabled()) {
@@ -628,8 +630,9 @@ async function main() {
     });
   }
 
-  // Get blocks to exclude for vlCVX recipient swaps
-  const vlcvxRecipientSwapsIn = await fetchSwapInEvents(
+  // Get blocks to exclude for vlCVX recipient swaps. A completion proof already
+  // limits the report to its own transactions, so no block needs excluding.
+  const vlcvxRecipientSwapsIn = completion ? [] : await fetchSwapInEvents(
     1,
     blockNumber1,
     blockNumber2,

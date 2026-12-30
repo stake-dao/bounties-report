@@ -395,11 +395,9 @@ export async function sumTransfersIntoDestinations(
   endTimestamp: number,
   window?: { fromBlock: number; checkedBlock: number },
   sender?: string,
-): Promise<{ total: bigint; events: number; byTransaction: Map<string, bigint> }> {
+): Promise<Map<string, bigint>> {
   const fromBlock = window ? BigInt(window.fromBlock) : await blockAtOrAfter(client, startTimestamp);
   const endBlock = window ? BigInt(window.checkedBlock) + 1n : await blockAtOrAfter(client, endTimestamp);
-  let total = 0n;
-  let events = 0;
   const byTransaction = new Map<string, bigint>();
   const seen = new Set<string>();
   for (const destination of new Set(destinations.map(lc))) {
@@ -419,13 +417,11 @@ export async function sumTransfersIntoDestinations(
         const key = `${lc(log.transactionHash)}/${log.logIndex}`;
         if (seen.has(key)) throw new Error(`Duplicate transfer log: ${key}`);
         seen.add(key);
-        total += BigInt(log.data);
         byTransaction.set(lc(log.transactionHash), (byTransaction.get(lc(log.transactionHash)) ?? 0n) + BigInt(log.data));
-        events++;
       }
     }
   }
-  return { total, events, byTransaction };
+  return byTransaction;
 }
 
 export function attributionDestinations(
@@ -483,22 +479,29 @@ export async function checkSdAttribution(
     if (typeof attribution.totals?.sdInTotal !== "number") {
       throw new Error(`${protocol} attribution.totals.sdInTotal is invalid`);
     }
-    const events = await sumTransfersIntoDestinations(
-      client,
-      token,
-      attributionDestinations(destination),
-      period,
-      period + WEEK,
-      completion,
-      // The proof counts what the vault delivered; another lane (OTC) may
-      // land sd on Botmarket in the same window.
-      completion ? ALL_MIGHT_V2 : undefined,
-    );
     // OTC swaps route their sd through the same vault, outside the proof's
     // own conversions: a release in its window is set aside.
     const lane = otc?.[protocol];
+    const allocations = [...(attribution.txs ?? []).map((tx) => ({ tx: tx.tx, amount: tx.sdIn })),
+      ...(attribution.cleanupTransactions ?? []).map((tx) => ({ tx: tx.tx, amount: tx.sdReceived }))];
+    const transfersFrom = (sender?: string) => sumTransfersIntoDestinations(
+      client, token, attributionDestinations(destination), period, period + WEEK, completion, sender,
+    );
+    // Every delivery of our own contract must be attributed; any other
+    // transfer counts only when the report attributes it.
+    const deliveries = new Map([...await transfersFrom(destination === "botmarket" ? ALL_MIGHT_V2 : BOTMARKETS[ETHEREUM])]
+      .filter(([, amount]) => amount > 0n));
+    let ignored = 0n;
+    if (!completion) {
+      const claimed = new Set([...allocations.map(({ tx }) => lc(tx)), ...(lane?.delivered.keys() ?? [])]);
+      for (const [hash, amount] of await transfersFrom()) {
+        if (claimed.has(hash)) deliveries.set(hash, amount);
+        else ignored += amount - (deliveries.get(hash) ?? 0n);
+      }
+    }
+    const total = [...deliveries.values()].reduce((sum, amount) => sum + amount, 0n);
     const otcDelivered = [...(lane?.delivered.values() ?? [])].reduce((sum, amount) => sum + amount, 0n);
-    const received = events.total - (completion ? [...(lane?.delivered.keys() ?? [])].reduce((sum, hash) => sum + (events.byTransaction.get(hash) ?? 0n), 0n) : 0n);
+    const received = total - (completion ? [...(lane?.delivered.keys() ?? [])].reduce((sum, hash) => sum + (deliveries.get(hash) ?? 0n), 0n) : 0n);
     if (completion && received !== BigInt(completion.sdDelivered)) {
       throw new Error(`${protocol} delivery changed from the completion proof`);
     }
@@ -508,8 +511,6 @@ export async function checkSdAttribution(
     }
     const csv = csvSdTotal(period, protocol, Boolean(completion));
     const attributed = reportAmount(attribution.totals.sdInTotal, "sdInTotal") + (completion ? 0n : otcDelivered);
-    const allocations = [...(attribution.txs ?? []).map((tx) => ({ tx: tx.tx, amount: tx.sdIn })),
-      ...(attribution.cleanupTransactions ?? []).map((tx) => ({ tx: tx.tx, amount: tx.sdReceived }))];
     const dust = BigInt(allocations.length + 1) * ATTRIBUTION_DUST_WEI;
     if (amountDifference(received, csv.total) > BigInt(csv.rows) * CSV_ROUNDING_WEI + dust || amountDifference(received, attributed) > dust) {
       throw new Error(
@@ -522,13 +523,13 @@ export async function checkSdAttribution(
         const hash = lc(allocation.tx);
         if (seen.has(hash)) throw new Error(`${protocol}: duplicate attributed transaction ${hash}`);
         seen.add(hash);
-        const received = events.byTransaction.get(hash);
+        const received = deliveries.get(hash);
         if (received === undefined || amountDifference(received, reportAmount(allocation.amount, `${hash} sd amount`)) > ATTRIBUTION_DUST_WEI) throw new Error(`${protocol}: attributed proceeds differ from transfer ${hash}`);
       }
-      for (const hash of events.byTransaction.keys()) if (!seen.has(hash) && !lane?.delivered.has(hash)) throw new Error(`${protocol}: received proceeds missing from attribution ${hash}`);
+      for (const hash of deliveries.keys()) if (!seen.has(hash) && !lane?.delivered.has(hash)) throw new Error(`${protocol}: received proceeds missing from attribution ${hash}`);
     }
     details.push(
-      `${protocol} ${events.events} ${destination} events=${formatUnits(events.total, 18)}${otcDelivered ? `; otc=${formatUnits(otcDelivered, 18)}` : ""}`,
+      `${protocol} ${deliveries.size} ${destination} deliveries=${formatUnits(total, 18)}${otcDelivered ? `; otc=${formatUnits(otcDelivered, 18)}` : ""}${ignored ? `; unattributed=${formatUnits(ignored, 18)}` : ""}`,
     );
   }
   return { ok: true, detail: details.join("; ") };
