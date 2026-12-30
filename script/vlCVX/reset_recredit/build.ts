@@ -10,10 +10,7 @@
  * generator drops such lines and restarts from `claimed`, so it does not
  * recover that excess from future credits.
  *
- * Usage: pnpm tsx script/vlCVX/reset_recredit/build.ts <8453|42161> <block> <outDir> [--repay-advance]
- *
- * --repay-advance (Base only) also returns the 33 CRV that 0xa008 sent to the
- * distributor on 2025-09-06. Use it only if the CRV top-up covers them.
+ * Usage: pnpm tsx script/vlCVX/reset_recredit/build.ts <8453|42161> <block> <outDir>
  */
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -46,7 +43,10 @@ const CONFIG: Record<string, { chain: any; rpc: string; lost: Lost[]; correction
       { root: "0x31f6023d4b", file: "1763596800/vlCVX/vlcvx_merkle_8453.json" },
       { root: "0x7c7ae74da5", file: "1766016000/vlCVX/vlcvx_merkle_8453.json" },
     ],
-    corrections: [[W181A, CRV, -507640935237697325461n, "2025-06-12 credit counted twice by the 2025-06-26 repair"]],
+    corrections: [
+      [W181A, CRV, -507640935237697325461n, "2025-06-12 credit counted twice by the 2025-06-26 repair"],
+      [WA008, CRV, 33n * 10n ** 18n, "advance sent to the distributor on 2025-09-06, tx 0x773acb69, block 35187617"],
+    ],
   },
   "42161": {
     chain: arbitrum,
@@ -70,9 +70,9 @@ const flat = (data: MerkleData) => {
 };
 
 async function main() {
-  const [chainId, block, outDir, flag] = process.argv.slice(2);
+  const [chainId, block, outDir] = process.argv.slice(2);
   const config = CONFIG[chainId];
-  assert(config && /^\d+$/.test(block ?? "") && outDir && (!flag || (chainId === "8453" && flag === "--repay-advance")), "usage: build.ts <8453|42161> <block> <outDir> [--repay-advance]");
+  assert(config && /^\d+$/.test(block ?? "") && outDir, "usage: build.ts <8453|42161> <block> <outDir>");
   const at = { blockNumber: BigInt(block) };
   const client = createPublicClient({ chain: config.chain, transport: http(config.rpc, { retryCount: 5 }) });
 
@@ -94,9 +94,7 @@ async function main() {
       lost.set(key, (lost.get(key) ?? 0n) + amount);
     }
   }
-  const corrections = [...config.corrections];
-  if (flag) corrections.push([WA008, CRV, 33n * 10n ** 18n, "advance sent to the distributor on 2025-09-06, tx 0x773acb69, block 35187617"]);
-  for (const [a, t, delta] of corrections) {
+  for (const [a, t, delta] of config.corrections) {
     const key = `${a}:${t}`;
     assert(lost.has(key), `${key} has nothing to correct`);
     lost.set(key, lost.get(key)! + delta);
@@ -152,15 +150,14 @@ async function main() {
   const header = await client.getBlock(at);
   const report = {
     status: "PREPARED, NOT PUBLISHED", chainId: Number(chainId), block, blockHash: header.hash, liveRoot: root, correctedRoot: merkle.merkleRoot,
-    corrections: corrections.map(([account, token, wei, reason]) => ({ account, token, wei, reason })), residue,
+    corrections: config.corrections.map(([account, token, wei, reason]) => ({ account, token, wei, reason })), residue,
     solvency: Object.values(totals).map((t) => ({ ...t, margin: t.balance - t.claimable - t.recredited })), rows, overpaid,
   };
   const json = (v: unknown) => JSON.stringify(v, (_, x) => (typeof x === "bigint" ? x.toString() : x), 2) + "\n";
-  const suffix = flag ? "_repay-advance" : "";
   fs.mkdirSync(outDir, { recursive: true });
-  fs.writeFileSync(path.join(outDir, `vlcvx_merkle_${chainId}${suffix}.json`), json(merkle));
-  fs.writeFileSync(path.join(outDir, `report_${chainId}${suffix}.json`), json(report));
-  console.log(chainId + suffix, "live", root, "corrected", merkle.merkleRoot, "wallets", new Set(rows.map((r) => r.account)).size, "pairs", rows.length);
+  fs.writeFileSync(path.join(outDir, `vlcvx_merkle_${chainId}.json`), json(merkle));
+  fs.writeFileSync(path.join(outDir, `report_${chainId}.json`), json(report));
+  console.log(chainId, "live", root, "corrected", merkle.merkleRoot, "wallets", new Set(rows.map((r) => r.account)).size, "pairs", rows.length);
   for (const t of report.solvency) { const f = (x: bigint) => (Number(x) / 10 ** (t.decimals as number)).toFixed(6); console.log(" ", t.symbol, "balance", f(t.balance), "claimable", f(t.claimable), "recredit", f(t.recredited), "margin", f(t.margin), `(${t.margin})`); }
 }
 main().catch((error) => { console.error(error); process.exit(1); });

@@ -1,16 +1,22 @@
 {
   "status": "PREPARED, NOT PUBLISHED",
   "chainId": 8453,
-  "block": "77302463",
-  "blockHash": "0xb496eb4ffd57e5d43189e31e6ced3934bafe36c61befe83b88528ec276381ade",
+  "block": "77303095",
+  "blockHash": "0xdf00cc6695fdf12324d592d3ec46db69d162e53bfb49d7328b2d5206bcec7247",
   "liveRoot": "0x421f742e293e63a259449070c2319e9cb5d8b25ef6d84f2b4d716c6e8c3a2b31",
-  "correctedRoot": "0xbcdc0d1a2ac7a529f0179e4e5e82604e69975329183a365108db12f18bbd8df3",
+  "correctedRoot": "0x4d1e15178534fb79abfdeb01c4d6a9e71ead9f7f24f24e2840c459ed16345e4d",
   "corrections": [
     {
       "account": "0x181ae03A7F3F320eC1255c913C9cb63fcE12F77A",
       "token": "0x8Ee73c484A26e0A5df2Ee2a4960B789967dd0415",
       "wei": "-507640935237697325461",
       "reason": "2025-06-12 credit counted twice by the 2025-06-26 repair"
+    },
+    {
+      "account": "0xa0081a1037b577Fe97B06FDdb4bB309c4e70a89f",
+      "token": "0x8Ee73c484A26e0A5df2Ee2a4960B789967dd0415",
+      "wei": "33000000000000000000",
+      "reason": "advance sent to the distributor on 2025-09-06, tx 0x773acb69, block 35187617"
     }
   ],
   "residue": [],
@@ -34,10 +40,10 @@
     {
       "symbol": "CRV",
       "decimals": 18,
-      "balance": "1296715705385707691239",
+      "balance": "1615715705385707691239",
       "claimable": "103823384672243465375",
-      "recredited": "1478366298594775671063",
-      "margin": "-285473977881311445199"
+      "recredited": "1511366298594775671063",
+      "margin": "526022118688554801"
     },
     {
       "symbol": "frxUSD",
@@ -828,6 +834,16 @@
       "claimed": "4781977106016582400",
       "corrected": "5945467644330000896",
       "recredit": "1163490538313418496"
+    },
+    {
+      "account": "0xa0081a1037b577Fe97B06FDdb4bB309c4e70a89f",
+      "token": "0x8Ee73c484A26e0A5df2Ee2a4960B789967dd0415",
+      "symbol": "CRV",
+      "lost": "3106355324680998518614",
+      "listed": "0",
+      "claimed": "3073355324680998518614",
+      "corrected": "3106355324680998518614",
+      "recredit": "33000000000000000000"
     },
     {
       "account": "0xa219712cC2Aaa5AA98CcF2A7ba055231F1752323",
