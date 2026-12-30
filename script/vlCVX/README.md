@@ -36,6 +36,25 @@ facts (who forwards), while `totalPerGroup` carries the payment routes:
 forwarders behind non-Stake-DAO delegates). The ops swap sizes the Tuesday
 pot from `totalPerGroup.forwarders`.
 
+**Tuesday proceeds.** For each VoteMarket token, match the quantity sold to the
+pooled entitlement across Curve and FXN. Each sale must have its own matching
+crvUSD transfer, sCRVUSD mint and vault deposit. crvUSD rewards need no sale: the
+amount leaving the vault must be deposited in full, and counts as sold. Sum each
+wallet’s units earned × shares minted ÷ units sold across tokens without rounding.
+Split the adjusted pot once by these weights, breaking equal remainders by
+lowercase address.
+Watchdog rebuilds the amounts from chain evidence without our breakdown.
+
+A token without a sale is left out of the split when the executor never sold it
+for crvUSD, or when its amount is worth less than 20 crvUSD at our last sale
+price. It stays in the reward vault, and the breakdown lists it under `unsold`.
+Any other missing sale stops generation. Watchdog applies the same rule, so
+change both together.
+
+The separate market check still requests Tuesday 07:45 UTC DefiLlama history
+(04:00–08:00 UTC observations), checks stablecoin pegs and compares GeckoTerminal.
+It can stop generation. A revised quote cannot move money between wallets.
+
 ## Votium forwarders money flow
 
 Votium claims all users registered behind Stake DAO's forwarder through one
@@ -50,8 +69,9 @@ every INDIVIDUALLY routed leg (pooled legs never appear in it) and writes:
   selected Curve and FXN Llama rounds, proposal metadata, active delegator
   lists and resolved token metadata used to reproduce that attribution.
   The evidence is written first, in the same period's `votium/` directory.
-  The producer prices claims from DefiLlama's historical series, queried as of
-  15 minutes before the price fetch. It saves the timestamp and price of each
+  The producer queries DefiLlama's historical series at 09:45 UTC on the Wednesday
+  before the distribution. It accepts observations from 06:00 through 10:00 UTC
+  that day. Delayed runs use the same reference. It saves the timestamp and price of each
   returned observation. Missing or invalid quotes stop generation; live prices
   cannot substitute for them. Past periods are not backfilled.
 
@@ -79,8 +99,9 @@ The payout path is deliberately strict:
   landed, so a half-finished run cannot describe unpublished leaves.
 
 `createDelegatorsMerkle.ts` splits the Tuesday pot by the pooled wallets'
-USD-valued VotemarketV2 entitlements (`delegators_split_breakdown.json`
-records the split; `verify/verifyForwardersMerkle.ts` re-checks the pot total
+realized VoteMarket proceeds (`delegators_split_breakdown.json` records sales,
+the common weight denominator and each platform’s contribution;
+`verify/verifyForwardersMerkle.ts` re-checks the pot total
 and the exact per-address deltas from it, and fails the pipeline when they
 disagree).
 
@@ -100,12 +121,9 @@ than by the swap:
   twice. A skipped Tuesday delays the second half by a week (look-back window:
   4 weeks) instead of stranding it.
 
-Deposits are attributed per transaction: every source mints sCRVUSD to the
-distributor from the zero address, so a deposit counts as Votium only when its
-transaction also withdraws the vault's reward tokens to the shared executor —
-the fingerprint of the Votium batch. Residual settlements and orphan
-recoveries are separate transactions, so they are paid in full in the week
-they land; the breakdown artifact shows exactly how the pot was composed.
+Votium batches must withdraw the vault’s reward tokens to the executor and
+use the Votium sale lane. They change the pot only. Mixed batches, orphan
+deposits and unknown sources stop generation until reconciled.
 
 Everything comes from chain state plus committed artifacts, so a
 `FORCE_MERKLE` re-run reproduces the same numbers, and a carryover is

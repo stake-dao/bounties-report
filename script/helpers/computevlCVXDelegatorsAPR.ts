@@ -6,7 +6,7 @@ import {
 } from "viem";
 import { mainnet, base, arbitrum } from "../utils/chains";
 import { getPrimaryRpcUrl } from "../utils/rpcConfig";
-import * as moment from "moment";
+import { blockAtOrBefore } from "../utils/sdCrvAutoVote";
 import { getAllCurveGauges } from "../utils/curveApi";
 import {
 	CVX_SPACE,
@@ -55,11 +55,6 @@ type CvxCSVType = Record<
 	string,
 	{ rewardAddress: string; rewardAmount: bigint; chainId?: number }[]
 >;
-
-const publicClient = createPublicClient({
-	chain: mainnet,
-	transport: http(getPrimaryRpcUrl(1)),
-});
 
 // Chain configurations
 const CHAIN_CONFIGS: Record<number, { chain: any; name: string; rpcUrl: string }> = {
@@ -128,8 +123,14 @@ async function getTokenDecimals(
 }
 
 async function computeForwardersUSDPerCVX(): Promise<USDPerCVXResult> {
-	const now = moment.utc().unix();
-	const currentPeriodTimestamp = Math.floor(now / WEEK) * WEEK;
+	const now = Math.floor(Date.now() / 1000);
+	// Standalone APR runs use this week. Publication follows the accepted list.
+	const currentPeriodTimestamp = Number(process.env.DELEGATORS_PERIOD ?? Math.floor(now / WEEK) * WEEK);
+	if (!Number.isSafeInteger(currentPeriodTimestamp) || currentPeriodTimestamp <= 0 ||
+		currentPeriodTimestamp > now || currentPeriodTimestamp % WEEK !== 0) {
+		throw new Error(`Invalid delegator APR period: ${currentPeriodTimestamp}`);
+	}
+	const asOf = Math.min(now, currentPeriodTimestamp + WEEK - 1);
 
 	// Get CVX report to identify relevant gauges
 	console.log("Extracting CSV report...");
@@ -144,9 +145,7 @@ async function computeForwardersUSDPerCVX(): Promise<USDPerCVXResult> {
 	console.log(`Found ${gauges.length} gauges in report`);
 
 	// Fetch the on-chain proposal, votes and gauge mapping (curve-only script).
-	// targetPeriod pins it to the running period (started the previous
-	// Thursday): the Tuesday APR run must read the proposal that Thursday's
-	// repartition distributed, not a round that finalized in between.
+	// Pin the proposal to the distribution's Thursday, even on a late publish.
 	const curveGauges = await getAllCurveGauges();
 	console.log("Fetching latest on-chain proposal...");
 	const client = await getClient(1);
@@ -229,20 +228,6 @@ async function computeForwardersUSDPerCVX(): Promise<USDPerCVXResult> {
 	const thursdayRewards = getAllRewardsForDelegators(currentPeriodTimestamp);
 	console.log("Thursday rewards:", thursdayRewards.chainRewards);
 
-	// Get ALL CRVUSD transfers to delegators merkle during the period
-	const currentBlock = Number(await (publicClient as any).getBlockNumber());
-	const minBlock = await getClosestBlockTimestamp(
-		"ethereum",
-		currentPeriodTimestamp,
-	);
-
-	// Use the same method as createDelegatorsMerkle.ts
-	const scrvUsdTransfer = await getSCRVUsdTransfer(minBlock, currentBlock);
-	console.log(
-		"Total sCRVUSD transferred to delegators merkle:",
-		scrvUsdTransfer.amount.toString(),
-	);
-
 	// APR is about what was actually PAID this week, which since ENG-2105 is no
 	// longer everything that arrived: a period can hold back half of its Votium
 	// swap proceeds for the next distribution and pay in a half withheld
@@ -254,16 +239,14 @@ async function computeForwardersUSDPerCVX(): Promise<USDPerCVXResult> {
 		"vlCVX",
 		"delegators_split_breakdown.json",
 	);
-	let distributedScrvUsd = scrvUsdTransfer.amount;
-	if (existsSync(breakdownPath)) {
-		const breakdown = JSON.parse(readFileSync(breakdownPath, "utf8"));
-		if (breakdown?.availableForDistribution) {
-			distributedScrvUsd = BigInt(breakdown.availableForDistribution);
-			console.log(
-				"sCRVUSD actually distributed this week (split breakdown):",
-				distributedScrvUsd.toString(),
-			);
-		}
+	const breakdown = existsSync(breakdownPath) ? JSON.parse(readFileSync(breakdownPath, "utf8")) : null;
+	let distributedScrvUsd: bigint;
+	if (breakdown?.availableForDistribution != null) {
+		distributedScrvUsd = BigInt(breakdown.availableForDistribution);
+	} else {
+		const minBlock = await getClosestBlockTimestamp("ethereum", currentPeriodTimestamp);
+		const endBlock = asOf < now ? await blockAtOrBefore(client, asOf) : await client.getBlockNumber();
+		distributedScrvUsd = (await getSCRVUsdTransfer(minBlock, Number(endBlock))).amount;
 	}
 
 	// Calculate total delegator rewards by combining Thursday rewards and CRVUSD transfers
@@ -326,13 +309,8 @@ async function computeForwardersUSDPerCVX(): Promise<USDPerCVXResult> {
 		}
 	}
 
-	// Fetch prices - ONLY current prices for sCRVUSD
-	const currentTimestamp = Math.floor(Date.now() / 1000);
-	const prices = await getHistoricalTokenPrices(
-		currentTokens,
-		currentTimestamp,
-	);
-	console.log("Current prices for sCRVUSD:", prices);
+	const prices = await getHistoricalTokenPrices(currentTokens, asOf);
+	console.log("APR prices for sCRVUSD at", asOf, prices);
 
 	// Collect only sCRVUSD that needs decimals
 	const tokensNeedingDecimals: { chainId: number; address: string }[] = [];
@@ -387,7 +365,7 @@ async function computeForwardersUSDPerCVX(): Promise<USDPerCVXResult> {
 
 				console.log(`sCRVUSD on chain ${chainId} (forwarders):`);
 				console.log(`  Amount: ${amountInUnits.toFixed(6)}`);
-				console.log(`  Price: $${tokenPriceUSD.toFixed(4)} (current)`);
+				console.log(`  Price: $${tokenPriceUSD.toFixed(4)}`);
 				console.log(`  Value: $${valueUSD.toFixed(2)}`);
 			} else {
 				console.warn(`No price found for sCRVUSD on chain ${chainId}`);

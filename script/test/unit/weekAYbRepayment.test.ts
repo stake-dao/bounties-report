@@ -49,6 +49,7 @@ vi.mock("../../utils/utils", async (importOriginal) => {
       _proposal: unknown,
       voters: unknown[]
     ) => voters,
+    getSnapshotTimestamp: async () => 1784167175,
     getDelegationVotingPower: async () => ({
       [DELEGATOR_1]: 60,
       [DELEGATOR_2]: 40,

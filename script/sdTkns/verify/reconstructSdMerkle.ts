@@ -33,6 +33,7 @@ import {
   extractCSV,
   extractProposalChoices,
   getDelegationVotingPower,
+  getSnapshotTimestamp,
 } from "../../utils/utils";
 import {
   collectClaimAwareContext,
@@ -570,7 +571,7 @@ export async function proposalEligibleDelegatorCount(
 
   const delegators = await processAllDelegators(
     space,
-    proposal.created,
+    await getSnapshotTimestamp(space, proposal),
     DELEGATION_ADDRESS,
   );
   const delegatorsVotingPower = await getDelegationVotingPower(

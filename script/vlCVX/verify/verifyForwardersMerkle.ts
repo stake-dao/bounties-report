@@ -3,7 +3,7 @@
  *
  * Runs as a deterministic gate (see script/verify/verificationScripts.ts): it
  * exits non-zero when the week's delta does not match what the period was
- * entitled to distribute, so a mispriced or mis-split pot stops the pipeline
+ * entitled to distribute, so a mis-split pot stops the pipeline
  * before any root reaches the chain instead of being argued about by judges.
  *
  * Since ENG-2105 "entitled to distribute" is no longer "everything that
@@ -396,7 +396,7 @@ function buildClaimMap(m: any): Record<string, bigint> {
   console.log("Artifact:", breakdownPath);
   console.log("Mode:", breakdown.mode);
   if (breakdown.pricesUsd) {
-    console.log("Price vector used:", JSON.stringify(breakdown.pricesUsd));
+    console.log(breakdown.priceProvenance?.purpose ?? "Price vector used:", JSON.stringify(breakdown.pricesUsd));
   }
 
   let mismatches = 0;

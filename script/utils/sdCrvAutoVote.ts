@@ -26,7 +26,7 @@ async function getProposalStrategies(id: string): Promise<Proposal["strategies"]
   return proposal.strategies;
 }
 
-async function blockAtOrBefore(client: PublicClient, timestamp: number): Promise<bigint> {
+export async function blockAtOrBefore(client: PublicClient, timestamp: number): Promise<bigint> {
   const height = await getBlockNumberByTimestamp(timestamp, "before", 1);
   if (!Number.isSafeInteger(height) || height < 1) throw new Error("Invalid Ethereum block height");
   const estimate = BigInt(height);
@@ -92,11 +92,8 @@ export async function reconstructSdCrvAutoVote(
   }
   const strategies = await getProposalStrategies(proposal.id);
   const client = await getClient(1);
-  const [creationBlock, voteBlock] = await Promise.all([
-    blockAtOrBefore(client, proposal.created),
-    blockAtOrBefore(client, accepted),
-  ]);
-  const accounts = await getSdCrvAutoVoteRegistrations(client, creationBlock, voteBlock);
+  const voteBlock = await blockAtOrBefore(client, accepted);
+  const accounts = await getSdCrvAutoVoteRegistrations(client, BigInt(proposal.snapshot), voteBlock);
 
   // Match the original producer's 17-character prefixes and Unicode ellipsis.
   const gauges = new Map<string, number>();

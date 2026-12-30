@@ -63,6 +63,7 @@ vi.mock("../../utils/utils", async (importOriginal) => {
       ...voters,
       { voter: EXPANDED_USER, choice: { "1": 0 }, vp: 500 },
     ],
+    getSnapshotTimestamp: async () => 1784167175,
     getDelegationVotingPower: async () => ({
       [DELEGATOR_1]: 60,
       [DELEGATOR_2]: 40,

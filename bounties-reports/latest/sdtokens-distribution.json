@@ -1,5 +1,5 @@
 {
-  "period": 1797465600,
+  "period": 1798070400,
   "postFreeze": true,
   "verified": true,
   "distributor": "0x03E34b085C52985F6a5D27243F20C84bDdc01Db4",
@@ -7,15 +7,15 @@
   "tokens": [
     {
       "address": "0xd1b5651e55d4ceed36251c61c50c889b36f6abb5",
-      "root": "0x57039893a36060b98689406e4fdda8a943c269434f6eb502a6982454d60576e6",
-      "total": "578285867449261322896097",
-      "maxFunding": "290550603279988125081902"
+      "root": "0xee6e0b074071535c022545ed94c3590e2ddab4b0ff0a2c8c82a461644c3e5312",
+      "total": "353601304808666035712253",
+      "maxFunding": "276717114553988537431553"
     },
     {
       "address": "0xe19d1c837b8a1c83a56cd9165b2c0256d39653ad",
-      "root": "0xa975730c5d4f50f42226c225dcb7dd1e0bfa1a37b451e9162a7fa53d555db958",
-      "total": "212187094077204164652",
-      "maxFunding": "55457401999903363529"
+      "root": "0xa0e65fd551e5b36f1c9dfeb9d088ecdf47c03fccd7490f98bfc534416673ec17",
+      "total": "136323402007820445078",
+      "maxFunding": "63834954999891986636"
     }
   ]
 }

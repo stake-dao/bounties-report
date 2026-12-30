@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { AUTO_VOTER_DELEGATION_ADDRESS, SDCRV_SPACE } from "../../utils/constants";
+import { AUTO_VOTER_DELEGATION_ADDRESS, DELEGATION_ADDRESS, SDCRV_SPACE } from "../../utils/constants";
 import { addVotersFromAutoVoter } from "../../utils/utils";
 import { createMultiMerkle } from "../../utils/merkle/createMultiMerkle";
 
 const mocks = vi.hoisted(() => ({
   hub: vi.fn(), scores: vi.fn(), getBlock: vi.fn(), blockByTime: vi.fn(), registrations: vi.fn(),
+  delegators: vi.fn(),
 }));
 vi.mock("graphql-request", async (original) => ({ ...await original<object>(), default: mocks.hub }));
 vi.mock("axios", () => ({ default: { post: mocks.scores } }));
@@ -13,13 +14,15 @@ vi.mock("../../utils/constants", async (original) => ({
 }));
 vi.mock("../../utils/chainUtils", () => ({ getBlockNumberByTimestamp: mocks.blockByTime }));
 vi.mock("../../utils/sdCrvAutoVoteArchive", () => ({ getSdCrvAutoVoteRegistrations: mocks.registrations }));
-vi.mock("../../utils/cacheUtils", () => ({ checkDelegationPair: vi.fn(), processAllDelegators: async () => [] }));
+vi.mock("../../utils/cacheUtils", () => ({ checkDelegationPair: vi.fn(), processAllDelegators: mocks.delegators }));
 
 const ts = 1780000000;
 const pooled = "0x" + "aa".repeat(20), direct = "0x" + "bb".repeat(20), zero = "0x" + "cc".repeat(20);
 const gaugeA = "0x" + "11".repeat(20), gaugeB = "0x" + "22".repeat(20);
 const proposal = {
-  id: "proposal", space: { id: SDCRV_SPACE }, created: ts + 10, start: ts + 20,
+  id: "proposal", author: AUTO_VOTER_DELEGATION_ADDRESS,
+  space: { id: SDCRV_SPACE, admins: [], members: [AUTO_VOTER_DELEGATION_ADDRESS] },
+  created: ts + 10, start: ts + 20,
   end: ts + 300, snapshot: "5", choices: [gaugeA, gaugeB].map(g => "Gauge - " + g.slice(0, 17) + "…"),
 };
 const strategy = { name: "delegation", network: "1", params: {} };
@@ -36,6 +39,7 @@ beforeEach(() => {
     };
     throw new Error("Unexpected Hub query");
   });
+  mocks.delegators.mockResolvedValue([]);
   mocks.blockByTime.mockImplementation(async (at: number) => at - ts);
   mocks.getBlock.mockImplementation(async ({ blockNumber }: { blockNumber: bigint }) => ({ timestamp: BigInt(ts) + blockNumber }));
   mocks.registrations.mockImplementation(async (_client, _creationBlock, preferenceBlock) => {
@@ -56,7 +60,7 @@ beforeEach(() => {
 describe("sdCRV reward voter expansion", () => {
   it("uses the signed ballot's preferences and pays neither direct account through the bot", async () => {
     const voters = await addVotersFromAutoVoter(SDCRV_SPACE, proposal, [bot, directBallot], {}, acceptedBallots);
-    expect(mocks.registrations).toHaveBeenCalledWith(expect.anything(), 10n, 100n);
+    expect(mocks.registrations).toHaveBeenCalledWith(expect.anything(), 5n, 100n);
     expect(mocks.blockByTime).not.toHaveBeenCalledWith(proposal.end, "before", 1);
     // Both direct accounts contributed to the signed aggregate. Only the positive
     // direct ballot is paid (once, using its own gauge and VP, not the bot's).
@@ -91,6 +95,35 @@ describe("sdCRV reward voter expansion", () => {
       [pooled]: 60n * unit, [direct]: 18n * unit, [other]: 30n * unit,
     });
     expect(BigInt(merkle.total.toString())).toBe(108n * unit);
+  });
+
+  it("pays a balance once when its delegate voted and it joined Stake DAO before proposal creation", async () => {
+    // Snapshot block: switcher delegates to its second wallet, which votes with its 60.
+    // Three blocks later, and still before creation, switcher delegates to Stake DAO.
+    const switcher = "0x" + "ee".repeat(20), secondWallet = "0x" + "ff".repeat(20), honest = "0x" + "dd".repeat(20);
+    const stakeDao = DELEGATION_ADDRESS.toLowerCase();
+    const joined = { [honest]: ts + 1, [switcher]: ts + 8 };
+    mocks.delegators.mockImplementation(async (_space, timestamp: number) =>
+      Object.entries(joined).filter(([, at]) => at <= timestamp).map(([wallet]) => wallet));
+    const votes = [[secondWallet, 60], [stakeDao, 40]].map(([voter, vp], i) =>
+      ({ voter, id: `ballot-${i}`, created: ts + 140 - i, choice: { 1: 1 }, vp }));
+    const raw = { name: "sd-vote-boost", network: "1", params: {} };
+    mocks.hub.mockResolvedValueOnce({ proposal: { ...proposal, strategies: [strategy, raw], votes: votes.length } })
+      .mockResolvedValueOnce({ votes });
+    const own = { [switcher]: 60, [honest]: 40 };
+    const delegated = { [secondWallet]: 60, [stakeDao]: 40 };
+    const pick = (powers: Record<string, number>, addresses: string[]) =>
+      Object.fromEntries(addresses.map(a => a.toLowerCase()).filter(a => powers[a]).map(a => [a, powers[a]]));
+    mocks.scores.mockImplementation(async (_url, { params }) => ({ data: { result: { scores:
+      params.strategies.map((s: { name: string }) => pick(s.name === "delegation" ? delegated : own, params.addresses)),
+    } } }));
+
+    const { merkle } = await createMultiMerkle([proposal.id], SDCRV_SPACE, [], { [gaugeA]: 100 }, {});
+    const unit = 10n ** 18n;
+    expect(Object.fromEntries(Object.entries(merkle.merkle).map(([voter, leaf]) =>
+      [voter, BigInt((leaf as { amount: { toString(): string } }).amount.toString())]))).toEqual({
+      [secondWallet]: 60n * unit, [honest]: 40n * unit,
+    });
   });
 
   it("keeps the direct ballot when the bot has zero accepted voting power", async () => {

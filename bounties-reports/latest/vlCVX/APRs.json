@@ -1,10 +1,10 @@
 {
-  "rewardValueUSD": 26984.045946483107,
-  "usdPerCVX": 0.0028732839783069462,
-  "totalVotingPower": 18020863.32072579,
-  "delegationVotingPower": 9391360.6,
-  "delegationShare": 0.5211382181229351,
-  "timestamp": 1797465600,
-  "periodStartBlock": 248,
-  "periodEndBlock": 1796688000
+  "rewardValueUSD": 25327.15066786396,
+  "usdPerCVX": 0.0026318034400723937,
+  "totalVotingPower": 16194962.553665817,
+  "delegationVotingPower": 9623496.300000003,
+  "delegationShare": 0.5942277586694187,
+  "timestamp": 1798070400,
+  "periodStartBlock": 250,
+  "periodEndBlock": 1797897600
 }

@@ -27,6 +27,7 @@ import {
   addVotersFromAutoVoter,
   RawTokenDistribution,
   getDelegationVotingPower,
+  getSnapshotTimestamp,
 } from "../utils";
 import { processAllDelegators } from "../cacheUtils";
 import { MerkleData } from "../../interfaces/MerkleData";
@@ -129,7 +130,7 @@ export async function generateSdTokensMerkle(
   );
   
   // Get delegators
-  const delegators = await processAllDelegators(config.space, proposal.created, DELEGATION_ADDRESS);
+  const delegators = await processAllDelegators(config.space, await getSnapshotTimestamp(config.space, proposal), DELEGATION_ADDRESS);
   const delegatorsVotingPower = await getDelegationVotingPower(
     proposal,
     delegators.concat([DELEGATION_ADDRESS]),
