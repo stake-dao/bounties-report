@@ -3,6 +3,9 @@ import { getAddress } from "viem";
 import { computeRoot, toPairMap } from "./artifact";
 import { MerkleData } from "../../interfaces/MerkleData";
 import { PairMap, TargetLabel, Violation } from "./types";
+import { SCRVUSD } from "../../utils/constants";
+
+export const RESTATEMENTS_FILE = "script/verify/invariants/restatements.vlcvx.json";
 
 /**
  * Epoch-scoped restatement credits for the cross-merkle delta checks.
@@ -66,6 +69,42 @@ export function loadRestatements(path: string): RestatementEntry[] {
   return JSON.parse(fs.readFileSync(path, "utf8"));
 }
 
+/** An entry's credits, refused when the ledger no longer matches its pinned root. */
+function loadCredits(entry: RestatementEntry): PairMap {
+  const credits = toPairMap(
+    JSON.parse(fs.readFileSync(entry.creditsFile, "utf8")) as MerkleData
+  );
+  const pin = computeRoot(credits).toLowerCase();
+  if (pin !== entry.creditsRoot.toLowerCase()) {
+    throw new Error(
+      `credit ledger drifted: computed ${pin}, pinned ${entry.creditsRoot}`
+    );
+  }
+  return credits;
+}
+
+/**
+ * sCRVUSD the Tuesday delegators merkle owes in `epoch` on top of its weekly
+ * pot, per checksummed wallet. The generator pays it and
+ * verifyForwardersMerkle expects it; empty for every epoch without an entry.
+ */
+export function delegatorCredits(
+  epoch: number,
+  entries = loadRestatements(RESTATEMENTS_FILE)
+): Record<string, bigint> {
+  const owed: Record<string, bigint> = {};
+  for (const entry of entries) {
+    if (entry.target !== "delegators" || entry.chainId !== 1 || entry.epoch !== epoch) continue;
+    for (const [account, tokens] of loadCredits(entry)) {
+      for (const [token, amount] of tokens) {
+        if (token !== SCRVUSD) throw new Error(`Unexpected delegator credit token ${token}`);
+        owed[account] = (owed[account] ?? 0n) + amount;
+      }
+    }
+  }
+  return owed;
+}
+
 export interface RestatementApplication {
   entry: RestatementEntry;
   creditedPairs: number;
@@ -96,16 +135,7 @@ export function applyRestatementCredits(
 
     let credits: PairMap;
     try {
-      const raw: MerkleData = JSON.parse(
-        fs.readFileSync(entry.creditsFile, "utf8")
-      );
-      credits = toPairMap(raw);
-      const pin = computeRoot(credits).toLowerCase();
-      if (pin !== entry.creditsRoot.toLowerCase()) {
-        throw new Error(
-          `credit ledger drifted: computed ${pin}, pinned ${entry.creditsRoot}`
-        );
-      }
+      credits = loadCredits(entry);
     } catch (err) {
       violations.push({
         invariant: "RESTATEMENT_CREDITS_INVALID",

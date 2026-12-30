@@ -21,5 +21,15 @@
     "reason": "ENG-1973 Union reassignment: prior-round Union entitlements (source period 1785974400) restated to 1,635 end users inside the 1786579200 voters artifact (root 0xbaa42699); Union's 10 non-dead-token pairs removed at source, credited to end users wei-exact. Deliberately left unpublished until the 2026-08-20 weekly run carries it; pre-restatement tree preserved as vlcvx_merkle.superseded.json for baseline provenance while root 0xd07fb101 is still active.",
     "addedBy": "invariants-gate failure assert 2026-08-18",
     "addedAt": "2026-08-18"
+  },
+  {
+    "target": "delegators",
+    "chainId": 1,
+    "epoch": 1799280000,
+    "creditsFile": "script/vlCVX/late_deposits/credits_1799280000.json",
+    "creditsRoot": "0x17e2412187bc4dbeb617ea65e604e647e29d89baa28fa6de55fc9151aadbce88",
+    "reason": "1,920.362991946323257790 sCRVUSD minted to the distributor after the lists of periods 1776902400 (1 deposit) and 1782345600 (4 deposits) were built. Each week's late total is split by the increases that week's list paid, largest remainder then lowercase address: 401 wallets. Paid once, on top of the pot, by the list of 12 January 2027.",
+    "addedBy": "late deposit repayment",
+    "addedAt": "2026-12-30"
   }
 ]

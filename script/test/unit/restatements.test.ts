@@ -13,6 +13,7 @@ import {
   RestatementEntry,
   applyRestatementCredits,
   clearJustifiedRemovals,
+  delegatorCredits,
   loadRestatements,
 } from "../../verify/invariants/restatements";
 import { PairMap, Violation } from "../../verify/invariants/types";
@@ -323,6 +324,33 @@ describe("clearJustifiedRemovals", () => {
     );
     expect(cleared).toEqual([]);
     expect(remaining).toHaveLength(1);
+  });
+});
+
+describe("delegatorCredits", () => {
+  it("owes the five late deposits once, in the list of 12 January 2027", () => {
+    const owed = Object.values(delegatorCredits(1799280000));
+    expect(owed).toHaveLength(401);
+    // sCRVUSD minted by 0xa14288e5, then 0xe7e02808, 0x3f9fc27b, 0x6c5acd34 and 0xf32c220b.
+    expect(owed.reduce((sum, amount) => sum + amount, 0n)).toBe(
+      5459291468180249618n + 91454534386341984461n + 896902826612013813747n +
+        899201690887612825080n + 27344648592174384884n
+    );
+    expect(delegatorCredits(1799280000 - 604800)).toEqual({});
+    expect(delegatorCredits(1799280000 + 604800)).toEqual({});
+  });
+
+  it("refuses a ledger that no longer matches its pinned root", () => {
+    const [entry] = loadRestatements("script/verify/invariants/restatements.vlcvx.json")
+      .filter((e) => e.target === "delegators");
+    const ledger = JSON.parse(fs.readFileSync(entry.creditsFile, "utf8"));
+    // Move one unit between two wallets: the total stays the same.
+    const [a, b] = Object.values<any>(ledger.claims).map((c) => Object.values<any>(c.tokens)[0]);
+    a.amount = String(BigInt(a.amount) + 1n);
+    b.amount = String(BigInt(b.amount) - 1n);
+    const creditsFile = path.join(dir, "credits.json");
+    fs.writeFileSync(creditsFile, JSON.stringify(ledger));
+    expect(() => delegatorCredits(entry.epoch, [{ ...entry, creditsFile }])).toThrow("drifted");
   });
 });
 

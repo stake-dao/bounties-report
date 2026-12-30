@@ -123,6 +123,19 @@ Votium batches must withdraw the vault’s reward tokens to the executor and
 use the Votium sale lane. They change the pot only. Mixed batches, orphan
 deposits and unknown sources stop generation until reconciled.
 
+In the week a round is sold, the Votium claimed beyond the Thursday reserve must
+be sold before the list is built. Generation stops while a token we sell is left
+for 20 crvUSD or more at our last sale price. Smaller leftovers and tokens the
+executor never sold are listed under `votium.unsold`. Watchdog applies the same
+rule from chain evidence, so change both together.
+
+**Late deposits.** Money that reached the distributor after a past list was built
+is paid by one later list, on top of its pot. The amounts per wallet live in
+`late_deposits/`, pinned by root and period in
+`script/verify/invariants/restatements.vlcvx.json`. The breakdown records them as
+`credits`, and `availableForDistribution` stays the weekly pot. Watchdog holds its
+own copy for the same period and refuses anything else.
+
 Everything comes from chain state plus committed artifacts, so a
 `FORCE_MERKLE` re-run reproduces the same numbers, and a carryover is
 re-derived from the chain before it is spent.

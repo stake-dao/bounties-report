@@ -6,6 +6,7 @@ import {
   delegatorPrices,
   readProceeds,
   unsoldTokens,
+  unsoldVotium,
   usdToPico,
 } from "../../vlCVX/3_merkles/forwarderProceedsSplit";
 import { splitAmountByWeights } from "../../vlCVX/2_repartition/delegators";
@@ -103,6 +104,17 @@ describe("realized VoteMarket proceeds", () => {
     expect((await run(USDC, 9_999_999n)).split()).toEqual({ [A]: 80n });
     expect((await run(USDC, 10_000_000n)).split).toThrow("Unmatched entitlement");
     expect((await run(CRVUSD.toLowerCase(), 20n * dollar)).split).toThrow("Unmatched entitlement");
+  });
+
+  it("stops while Votium we sell is left, and tolerates dust, unlisted tokens and extra sales", async () => {
+    const client = { getLogs: async ({ args, fromBlock }: any) => fromBlock > 25_904_232n || !args.sellToken.includes(CRV) ? [] :
+      [{ args: { sellToken: CRV, buyToken: CRVUSD, amountIn: 2n, measuredOut: 10n ** 18n } }] } as any;
+    // Two sales of the same token count together. CRV last sold at 0.5 crvUSD per unit, so forty units are worth 20.
+    const run = (sold: bigint) => unsoldVotium(client, 26_000_000n, { [CRV]: 100n, [USG]: 7n },
+      [{ [CRV]: { sold: 50n, shares: 1n } }, { [CRV]: { sold: sold - 50n, shares: 1n } }]);
+    await expect(run(60n)).rejects.toThrow(`Votium sale incomplete: 40 base units of ${CRV}`);
+    expect(await run(61n)).toEqual({ [CRV]: 39n, [USG]: 7n });
+    expect(await run(101n)).toEqual({ [USG]: 7n });
   });
 
   it("pairs each sale with one mint to the distributor, even when a batch total looks correct", () => {
