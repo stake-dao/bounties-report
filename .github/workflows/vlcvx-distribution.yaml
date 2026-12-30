@@ -285,37 +285,10 @@ jobs:
           CURRENT_PERIOD=$(( CURRENT_TIMESTAMP / WEEK * WEEK ))
           echo "current=$CURRENT_PERIOD" >> $GITHUB_OUTPUT
 
-      - name: Check if voters already published
-        if: inputs.type == 'voters' && inputs.step == 'publish'
-        id: check_published
-        env:
-          PERIOD: ${{ steps.period.outputs.current }}
-        run: |
-          SOURCE_FILE="bounties-reports/${PERIOD}/vlCVX/vlcvx_merkle.json"
-          LATEST_FILE="bounties-reports/latest/vlCVX/vlcvx_merkle.json"
-
-          # Check if source file exists
-          if [ ! -f "${SOURCE_FILE}" ]; then
-            echo "Source file not found (${SOURCE_FILE}), skipping publish"
-            echo "skip=true" >> $GITHUB_OUTPUT
-            exit 0
-          fi
-
-          # Check if latest matches source (already published)
-          if [ -f "${LATEST_FILE}" ]; then
-            if diff -q "${SOURCE_FILE}" "${LATEST_FILE}" > /dev/null 2>&1; then
-              echo "Already published (files match), skipping"
-              echo "skip=true" >> $GITHUB_OUTPUT
-              exit 0
-            fi
-          fi
-
-          echo "skip=false" >> $GITHUB_OUTPUT
-
-      # ── Safeguard: verify on-chain root matches source before publishing ──
+      # ── Safeguard: publish only the lists behind each distributor's active root ──
       - name: Verify on-chain root matches source
         id: verify
-        if: inputs.step == 'publish' && steps.check_published.outputs.skip != 'true'
+        if: inputs.step == 'publish'
         run: pnpm tsx script/helpers/verifyOnchainRoot.ts --target "$TYPE" --period "$PERIOD"
         env:
           TYPE: ${{ inputs.type }}
@@ -336,17 +309,11 @@ jobs:
       - name: Publish voters to latest
         if: inputs.type == 'voters' && inputs.step == 'publish' && steps.verify.outputs.skip == 'false'
         env:
-          PERIOD: ${{ steps.period.outputs.current }}
+          PUBLISH: ${{ steps.verify.outputs.publish }}
         run: |
           mkdir -p "bounties-reports/latest/vlCVX"
-
-          cp "bounties-reports/${PERIOD}/vlCVX/vlcvx_merkle.json" "bounties-reports/latest/vlCVX/vlcvx_merkle.json"
-
-          for file in bounties-reports/${PERIOD}/vlCVX/vlcvx_merkle_*.json; do
-            if [ -f "$file" ]; then
-              CHAIN_ID=$(echo "$file" | sed 's/.*_\([0-9]*\)\.json/\1/')
-              cp "$file" "bounties-reports/latest/vlCVX/vlcvx_merkle_${CHAIN_ID}.json"
-            fi
+          for pair in $PUBLISH; do
+            cp "${pair%%:*}" "${pair#*:}"
           done
 
       - name: Publish delegators to latest
@@ -365,6 +332,15 @@ jobs:
         with:
           message: "chore: vlCVX publish-${{ inputs.type }} [${{ inputs.dispatch_id }}]"
 
+      # After the commit: one chain's missing root never holds back the others.
+      - name: Fail if a voters root needs action
+        if: inputs.type == 'voters' && inputs.step == 'publish' && steps.verify.outputs.problems != ''
+        env:
+          PROBLEMS: ${{ steps.verify.outputs.problems }}
+        run: |
+          echo "::error::${PROBLEMS}"
+          exit 1
+
       # ── Cleanup & notification ──
       - name: Cleanup
         if: always()
@@ -376,4 +352,5 @@ jobs:
         with:
           workflow_name: "vlCVX: ${{ inputs.type }} distribution (step: ${{ inputs.step }})"
           dispatch_id: ${{ inputs.dispatch_id }}
+          details: ${{ steps.verify.outputs.problems }}
           telegram_token: ${{ secrets.TG_API_KEY_BOT_ERROR }}

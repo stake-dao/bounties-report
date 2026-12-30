@@ -1,10 +1,10 @@
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { VLCVX_DELEGATORS_MERKLE, WEEK } from "../utils/constants";
+import { VLCVX_DELEGATORS_MERKLE, VLCVX_NON_DELEGATORS_MERKLE, WEEK } from "../utils/constants";
 import { getClient } from "../utils/getClients";
 import { findMerkleMatchingRoot } from "../utils/merkle/findPreviousMerkle";
 import { loadArtifact } from "../verify/invariants/artifact";
-import type { Violation } from "../verify/invariants/types";
+import type { ArtifactSpec, Violation } from "../verify/invariants/types";
 
 const URD_ABI = [
   {
@@ -31,81 +31,93 @@ const ZERO_ROOT = "0x00000000000000000000000000000000000000000000000000000000000
 
 type Target = "delegators" | "voters";
 
-interface FileSpec {
-  path: string;
-  chainId: number;
-  distributor: `0x${string}`;
-}
-
-const VLCVX_VOTERS: Record<number, `0x${string}`> = {
-  1: "0x000000006feeE0b7a0564Cd5CeB283e10347C4Db",
-  10: "0x000000006feeE0b7a0564Cd5CeB283e10347C4Db",
-  42161: "0x000000006feeE0b7a0564Cd5CeB283e10347C4Db",
-  8453: "0x000000006feeE0b7a0564Cd5CeB283e10347C4Db",
-};
+// Ethereum comes first: its root is the last one submitted each week, so once it
+// is active every other chain's root should have been submitted.
+const VOTERS_CHAINS = [1, 10, 8453, 42161];
 
 // Activation can cross Thursday 00:00 UTC. Only the active root identifies
 // the claimable list, even if a newer candidate is already in the repository.
-export function resolveDelegatorPublication(activeRoot: string, period: number, reportsRoot = "bounties-reports") {
-  const relPath = "vlCVX/merkle_data_delegators.json";
-  const { foundAt } = findMerkleMatchingRoot(period, relPath, activeRoot, { reportsRoot, includeCurrent: true });
-  if (!foundAt) throw new Error(`No delegator proofs match active root ${activeRoot}`);
+function findActiveProofs(spec: ArtifactSpec, activeRoot: string, period: number, reportsRoot: string): string {
+  const { foundAt } = findMerkleMatchingRoot(period, spec.relPath, activeRoot, { reportsRoot, includeCurrent: true });
+  if (!foundAt) throw new Error(`No proofs match active ${spec.target} root ${activeRoot}`);
 
   const violations: Violation[] = [];
-  const artifact = loadArtifact(
-    { target: "delegators", chainId: 1, distributor: VLCVX_DELEGATORS_MERKLE, relPath },
-    foundAt, violations,
-  );
+  const artifact = loadArtifact(spec, foundAt, violations);
   if (violations.length || artifact?.declaredRoot !== activeRoot.toLowerCase()) {
-    throw new Error(`Invalid delegator proofs in ${foundAt}: ${violations[0]?.detail ?? "root mismatch"}`);
+    throw new Error(`Invalid proofs in ${foundAt}: ${violations[0]?.detail ?? "root mismatch"}`);
   }
+  return foundAt;
+}
+
+const isPublished = (source: string, latest: string) =>
+  existsSync(latest) && readFileSync(latest).equals(readFileSync(source));
+
+export function resolveDelegatorPublication(activeRoot: string, period: number, reportsRoot = "bounties-reports") {
+  const spec: ArtifactSpec = {
+    target: "delegators", chainId: 1, distributor: VLCVX_DELEGATORS_MERKLE,
+    relPath: "vlCVX/merkle_data_delegators.json",
+  };
+  const foundAt = findActiveProofs(spec, activeRoot, period, reportsRoot);
   const sourcePeriod = Number(path.basename(path.dirname(path.dirname(foundAt))));
   if (!Number.isSafeInteger(sourcePeriod) || sourcePeriod <= 0 || sourcePeriod % WEEK !== 0) {
     throw new Error(`Invalid delegator period in ${foundAt}`);
   }
-  const latest = path.join(reportsRoot, "latest/vlCVX/vlcvx_merkle_delegators.json");
-  const skip = existsSync(latest) && readFileSync(latest).equals(readFileSync(foundAt));
+  const skip = isPublished(foundAt, path.join(reportsRoot, "latest/vlCVX/vlcvx_merkle_delegators.json"));
   return { source: foundAt, period: sourcePeriod, skip };
 }
 
-function collectVoterFiles(period: number): FileSpec[] {
-  const vlcvxDir = path.join("bounties-reports", String(period), "vlCVX");
-  const files: FileSpec[] = [{
-    path: path.join(vlcvxDir, "vlcvx_merkle.json"),
-    chainId: 1,
-    distributor: VLCVX_VOTERS[1],
-  }];
-  for (const chainId of [10, 42161, 8453]) {
-    const p = path.join(vlcvxDir, `vlcvx_merkle_${chainId}.json`);
-    if (existsSync(p)) {
-      files.push({ path: p, chainId, distributor: VLCVX_VOTERS[chainId] });
-    }
+export interface RootState {
+  onchain: string;
+  pendingRoot: string;
+  pendingValidAt: bigint;
+  now: number;
+}
+
+function voterPaths(chainId: number, period: number, reportsRoot = "bounties-reports") {
+  const file = chainId === 1 ? "vlcvx_merkle.json" : `vlcvx_merkle_${chainId}.json`;
+  return {
+    relPath: `vlCVX/${file}`,
+    candidate: path.join(reportsRoot, String(period), "vlCVX", file),
+    latest: path.join(reportsRoot, "latest/vlCVX", file),
+  };
+}
+
+/**
+ * Decide what one chain publishes, from that chain's distributor alone.
+ *
+ * `source` is the list behind the active root, set only when `latest/` holds
+ * something else. `status` describes this period's list, when there is one.
+ */
+export function resolveVoterPublication(
+  chainId: number,
+  state: RootState,
+  period: number,
+  reportsRoot = "bounties-reports",
+) {
+  const { candidate, latest, relPath } = voterPaths(chainId, period, reportsRoot);
+
+  let source: string | undefined;
+  if (state.onchain.toLowerCase() !== ZERO_ROOT) {
+    const spec: ArtifactSpec = { target: "voters", chainId, distributor: VLCVX_NON_DELEGATORS_MERKLE, relPath };
+    const active = findActiveProofs(spec, state.onchain, period, reportsRoot);
+    if (!isPublished(active, latest)) source = active;
   }
 
-  return files;
+  if (!existsSync(candidate)) return { source, latest };
+  const { merkleRoot } = JSON.parse(readFileSync(candidate, "utf8")) as { merkleRoot?: string };
+  if (!merkleRoot) throw new Error(`merkleRoot field missing in ${candidate}`);
+  return { source, latest, ...classifyRootStatus({ ...state, source: merkleRoot }) };
+}
+
+/** Whether a list that is not active needs someone to act, rather than more time. */
+export function needsAction(chainId: number, status: Status | undefined, mainnetActive: boolean): boolean {
+  if (status === "READY" || status === "BLOCK") return true;
+  return status === "WAITING" && chainId !== 1 && mainnetActive;
 }
 
 type Status = "OK" | "READY" | "PENDING" | "WAITING" | "BLOCK";
 
-interface VerifyResult {
-  status: Status;
-  source: string;
-  onchain: string;
-  pendingRoot: string;
-  pendingValidAt: bigint;
-  now: number;
-  reason?: string;
-}
-
-interface RootStatusInput {
-  source: string;
-  onchain: string;
-  pendingRoot: string;
-  pendingValidAt: bigint;
-  now: number;
-}
-
-export function classifyRootStatus(input: RootStatusInput): Pick<VerifyResult, "status" | "reason"> {
+export function classifyRootStatus(input: RootState & { source: string }): { status: Status; reason?: string } {
   const source = input.source.toLowerCase();
   const onchain = input.onchain.toLowerCase();
   const pendingRoot = input.pendingRoot.toLowerCase();
@@ -114,21 +126,13 @@ export function classifyRootStatus(input: RootStatusInput): Pick<VerifyResult, "
   const hasPending = pendingRoot !== ZERO_ROOT;
   const timelockExpired = Number(input.pendingValidAt) <= input.now;
 
-  if (rootMatches) {
-    if (hasPending && !timelockExpired) {
-      return {
-        status: "PENDING",
-        reason: `on-chain root matches but stale pending present validAt=${input.pendingValidAt} > now=${input.now}`,
-      };
-    }
-    return { status: "OK" };
-  }
+  if (rootMatches) return { status: "OK" };
 
   if (pendingMatches) {
     if (timelockExpired) {
       return {
         status: "READY",
-        reason: "pending root matches source, timelock expired; acceptRoot() callable",
+        reason: "pending root matches source, timelock expired, but acceptRoot() has not been called",
       };
     }
 
@@ -151,49 +155,16 @@ export function classifyRootStatus(input: RootStatusInput): Pick<VerifyResult, "
   };
 }
 
-async function verifyFile(spec: FileSpec): Promise<VerifyResult> {
-  const raw = readFileSync(spec.path, "utf8");
-  const data = JSON.parse(raw) as { merkleRoot?: string };
-  if (!data.merkleRoot) {
-    throw new Error(`merkleRoot field missing in ${spec.path}`);
-  }
-  const source = data.merkleRoot.toLowerCase();
-  const client = await getClient(spec.chainId);
-
+async function readRootState(chainId: number): Promise<RootState> {
+  const client = await getClient(chainId);
+  const distributor = { address: VLCVX_NON_DELEGATORS_MERKLE, abi: URD_ABI } as const;
   const [onchain, pending] = await Promise.all([
-    client.readContract({
-      address: spec.distributor,
-      abi: URD_ABI,
-      functionName: "root",
-    }) as Promise<`0x${string}`>,
-    client.readContract({
-      address: spec.distributor,
-      abi: URD_ABI,
-      functionName: "pendingRoot",
-    }) as Promise<readonly [`0x${string}`, `0x${string}`, bigint]>,
+    client.readContract({ ...distributor, functionName: "root" }) as Promise<`0x${string}`>,
+    client.readContract({ ...distributor, functionName: "pendingRoot" }) as Promise<
+      readonly [`0x${string}`, `0x${string}`, bigint]
+    >,
   ]);
-
-  const onchainLower = onchain.toLowerCase();
-  const pendingRootLower = pending[0].toLowerCase();
-  const pendingValidAt = pending[2];
-  const now = Math.floor(Date.now() / 1000);
-  const { status, reason } = classifyRootStatus({
-    source,
-    onchain: onchainLower,
-    pendingRoot: pendingRootLower,
-    pendingValidAt,
-    now,
-  });
-
-  return {
-    status,
-    source,
-    onchain: onchainLower,
-    pendingRoot: pendingRootLower,
-    pendingValidAt,
-    now,
-    reason,
-  };
+  return { onchain, pendingRoot: pending[0], pendingValidAt: pending[2], now: Math.floor(Date.now() / 1000) };
 }
 
 function emitOutput(key: string, value: string) {
@@ -240,62 +211,43 @@ async function main() {
     return;
   }
 
-  const files = collectVoterFiles(period);
-  const missingMain = !existsSync(files[0].path);
-  if (missingMain) {
-    console.error(`Source file not found: ${files[0].path}`);
-    process.exit(3);
-  }
+  console.log(`Resolving active vlCVX voter lists for period=${period}`);
+  const publish: string[] = [];
+  const problems: string[] = [];
+  let mainnetActive = false;
 
-  console.log(`Verifying on-chain roots for target=${target} period=${period}`);
-  let hasBlock = false;
-  let hasPending = false;
-  let hasWaiting = false;
-  let hasReady = false;
+  for (const chainId of VOTERS_CHAINS) {
+    const { candidate, latest } = voterPaths(chainId, period);
+    if (!existsSync(candidate) && !existsSync(latest)) continue;
 
-  for (const f of files) {
+    let result: ReturnType<typeof resolveVoterPublication>;
     try {
-      const res = await verifyFile(f);
-      console.log(`[${res.status}] chain=${f.chainId} file=${f.path}`);
-      console.log(`   source      : ${res.source}`);
-      console.log(`   onchain root: ${res.onchain}`);
-      console.log(`   pendingRoot : ${res.pendingRoot}`);
-      console.log(`   validAt     : ${res.pendingValidAt} (now=${res.now})`);
-      if (res.reason) {
-        console.log(`   reason      : ${res.reason}`);
-      }
-      if (res.status === "BLOCK") hasBlock = true;
-      if (res.status === "PENDING") hasPending = true;
-      if (res.status === "WAITING") hasWaiting = true;
-      if (res.status === "READY") hasReady = true;
+      const state = await readRootState(chainId);
+      console.log(`chain=${chainId} active=${state.onchain} pending=${state.pendingRoot} validAt=${state.pendingValidAt} now=${state.now}`);
+      result = resolveVoterPublication(chainId, state, period);
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      console.error(`[ERROR] chain=${f.chainId} file=${f.path}: ${msg}`);
-      hasBlock = true;
+      // A provider error can carry a keyed URL: log it, keep it out of the outputs.
+      console.error(`[ERROR] chain=${chainId}:`, e);
+      problems.push(`chain ${chainId}: root or proofs could not be checked, see the job log`);
+      continue;
+    }
+
+    if (chainId === 1) mainnetActive = result.status === "OK";
+    console.log(`[${result.status ?? "NO LIST THIS PERIOD"}] chain=${chainId} publish=${result.source ?? "nothing new"}`);
+
+    if (result.source) publish.push(`${result.source}:${result.latest}`);
+    if (needsAction(chainId, result.status, mainnetActive)) {
+      problems.push(`chain ${chainId}: ${result.reason}`);
+    } else if (result.reason) {
+      console.log(`::warning::vlCVX voters list not active yet on chain ${chainId}: ${result.reason}`);
     }
   }
 
-  if (hasBlock) {
-    emitOutput("skip", "false");
-    console.error("\nPublish blocked — see reasons above.");
-    process.exit(1);
-  }
-  if (hasPending) {
-    emitOutput("skip", "true");
-    console.log("\nActive pending root timelock detected. Skipping publish.");
-    return;
-  }
-  if (hasWaiting) {
-    emitOutput("skip", "true");
-    console.log("\nNo pending root on-chain yet (set-root not called). Skipping publish.");
-    return;
-  }
-  emitOutput("skip", "false");
-  if (hasReady) {
-    console.log("\nPending root matches source and timelock expired. Proceeding with publish.");
-    return;
-  }
-  console.log("\nAll on-chain roots match source and no active timelock. Safe to publish.");
+  emitOutput("publish", publish.join(" "));
+  emitOutput("skip", String(publish.length === 0));
+  // The workflow fails on these after publishing the chains that are active.
+  emitOutput("problems", problems.join("; "));
+  for (const problem of problems) console.error(`[ACTION NEEDED] ${problem}`);
 }
 
 if (require.main === module) {

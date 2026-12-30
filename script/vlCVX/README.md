@@ -16,7 +16,7 @@ The vlCVX pipeline distributes Convex voting rewards to direct voters, Stake DAO
    - Outputs `vlcvx_merkle.json` and chain-specific `vlcvx_merkle_{chainId}.json`.
 5. Generate forwarded-delegator merkle with `3_merkles/createDelegatorsMerkle.ts`.
    - Outputs `merkle_data_delegators.json`.
-6. Verify on-chain roots and publish current files to `bounties-reports/latest/vlCVX/`.
+6. Publish to `bounties-reports/latest/vlCVX/`, chain by chain, the list whose root is active on that chain's distributor. The job fails after publishing when a root still has to be submitted or accepted.
 
 On-chain swaps, root submission, and final publish are handled outside these scripts by automation jobs and the `vlCVX: Distribution` workflow.
 
