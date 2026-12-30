@@ -14,50 +14,35 @@ import {
 const PLATFORM = "0x64D9B5AC386B70af9EDCD20A58cE9262D2EAC278";
 const OVERTIME = 600;
 
-// proposals: array of [startTime, endTime, epoch] tuples (index = proposal id)
+// proposals: array of [startTime, endTime, epoch] tuples (index = proposal id).
+// openedAt: opening time per proposal id, startTime by default. The mock chain
+// has one block per second, so a block number is also its timestamp.
 const makeProposalClient = (
   proposals: Array<[bigint, bigint, bigint]>,
   gauges: Array<[string, bigint]> = [],
-  creation: Record<number, { time?: number; omitEvent?: boolean }> = {}
-) => {
-  const creationBlocks = proposals.map((_, i) => 100n + BigInt(i) * 10n);
-  const creationTimes = proposals.map(([start], i) =>
-    creation[i]?.time === undefined ? Number(start) : creation[i]!.time!
-  );
-  const latestBlock = creationBlocks.length > 0
-    ? creationBlocks[creationBlocks.length - 1] + 100n
-    : 100n;
-
-  return {
-    readContract: async ({ functionName, args, blockNumber }: any) => {
-      if (functionName === "proposalCount") {
-        if (blockNumber === undefined) return BigInt(proposals.length);
-        return BigInt(creationBlocks.filter((block) => block <= blockNumber).length);
-      }
-      if (functionName === "proposals") return proposals[Number(args[0])];
-      if (functionName === "getGaugeCount") return BigInt(gauges.length);
-      throw new Error(`unexpected readContract: ${functionName}`);
-    },
-    getBlockNumber: async () => latestBlock,
-    getBlock: async ({ blockNumber }: any) => {
-      const index = creationBlocks.indexOf(blockNumber);
-      if (index === -1) throw new Error(`unexpected block: ${blockNumber}`);
-      return { number: blockNumber, timestamp: BigInt(creationTimes[index]) };
-    },
-    getLogs: async ({ args, fromBlock, toBlock }: any) => {
-      const id = Number(args.id);
-      if (creation[id]?.omitEvent) return [];
-      return creationBlocks
-        .filter((block) => block >= fromBlock && block <= toBlock)
-        .map((blockNumber) => ({ blockNumber, args: { id: BigInt(id) } }));
-    },
-    multicall: async ({ contracts }: any) =>
-      contracts.map((c: any) => {
-        if (c.functionName === "getGaugeEntry") return gauges[Number(c.args[1])];
-        throw new Error(`unexpected multicall: ${c.functionName}`);
-      }),
-  };
-};
+  openedAt: Record<number, number> = {}
+) => ({
+  getBlockNumber: async () => BigInt(Math.floor(Date.now() / 1000)),
+  getBlock: async ({ blockNumber }: any) => ({ timestamp: blockNumber }),
+  readContract: async ({ functionName, args, blockNumber }: any) => {
+    if (functionName === "proposalCount") {
+      if (blockNumber === undefined) return BigInt(proposals.length);
+      return BigInt(
+        proposals.filter(
+          ([start], id) => BigInt(openedAt[id] ?? start) <= blockNumber
+        ).length
+      );
+    }
+    if (functionName === "proposals") return proposals[Number(args[0])];
+    if (functionName === "getGaugeCount") return BigInt(gauges.length);
+    throw new Error(`unexpected readContract: ${functionName}`);
+  },
+  multicall: async ({ contracts }: any) =>
+    contracts.map((c: any) => {
+      if (c.functionName === "getGaugeEntry") return gauges[Number(c.args[1])];
+      throw new Error(`unexpected multicall: ${c.functionName}`);
+    }),
+});
 
 const GAUGE_A = "0xAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 const GAUGE_B = "0xBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB";
@@ -176,6 +161,30 @@ describe("getOnChainProposal", () => {
     ).rejects.toThrow("Stale on-chain proposal");
   });
 
+  it("refuses a round opened less than 24 hours before its end, without falling back to the previous one", async () => {
+    const previousEnd = 1_000_000;
+    const end = previousEnd + 2 * WEEK;
+    setNow(end + OVERTIME + 1);
+    const openedAt = (time: number) =>
+      getOnChainProposal(
+        PLATFORM,
+        "cvx.eth",
+        makeProposalClient(
+          [
+            [BigInt(previousEnd - 5 * 86400), BigInt(previousEnd), 228n],
+            [BigInt(end - 5 * 86400), BigInt(end), 230n],
+          ],
+          [],
+          { 1: time }
+        )
+      );
+
+    expect((await openedAt(end - 86400)).id).toBe("1");
+    for (const time of [end - 86399, end - 3660, end - 1]) {
+      await expect(openedAt(time)).rejects.toThrow("opened less than 24 hours");
+    }
+  });
+
   it("requireFinal=false returns the newest non-force-ended proposal (test escape hatch)", async () => {
     const end = 1_000_000;
     setNow(end - 86400); // still active
@@ -188,34 +197,6 @@ describe("getOnChainProposal", () => {
       requireFinal: false,
     });
     expect(proposal.id).toBe("0");
-  });
-
-  it("rejects a proposal created with less than one hour of public voting", async () => {
-    const end = 1_000_000;
-    setNow(end + OVERTIME + 1);
-    const client = makeProposalClient(
-      [[BigInt(end - 5 * 86400), BigInt(end), 230n]],
-      [],
-      { 0: { time: end - 1 } }
-    );
-
-    await expect(
-      getOnChainProposal(PLATFORM, "cvx.eth", client)
-    ).rejects.toThrow("public voting window");
-  });
-
-  it("fails closed when the proposal creation event cannot be verified", async () => {
-    const end = 1_000_000;
-    setNow(end + OVERTIME + 1);
-    const client = makeProposalClient(
-      [[BigInt(end - 5 * 86400), BigInt(end), 230n]],
-      [],
-      { 0: { omitEvent: true } }
-    );
-
-    await expect(
-      getOnChainProposal(PLATFORM, "cvx.eth", client)
-    ).rejects.toThrow("NewProposal");
   });
 
   it("throws when the platform has no proposal", async () => {
