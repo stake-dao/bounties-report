@@ -51,6 +51,10 @@ price. It stays in the reward vault, and the breakdown lists it under `unsold`.
 Any other missing sale stops generation. Watchdog applies the same rule, so
 change both together.
 
+Only the deposits AllMight makes for the delegators enter the pot. Any other
+sCRVUSD that reaches the distributor stays there, outside the split and outside
+Votium's two halves. The breakdown lists it by transaction under `unattributed`.
+
 The separate market check still requests Tuesday 07:45 UTC DefiLlama history
 (04:00–08:00 UTC observations), checks stablecoin pegs and compares GeckoTerminal.
 It can stop generation. A revised quote cannot move money between wallets.
