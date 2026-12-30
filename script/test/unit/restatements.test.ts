@@ -13,6 +13,7 @@ import {
   RestatementEntry,
   applyRestatementCredits,
   clearJustifiedRemovals,
+  delegatorCredits,
   loadRestatements,
 } from "../../verify/invariants/restatements";
 import { PairMap, Violation } from "../../verify/invariants/types";
@@ -323,6 +324,28 @@ describe("clearJustifiedRemovals", () => {
     );
     expect(cleared).toEqual([]);
     expect(remaining).toHaveLength(1);
+  });
+});
+
+describe("delegatorCredits", () => {
+  it("applies registered credits to their own period only", () => {
+    const owed = Object.values(delegatorCredits(1799280000));
+    expect(owed.reduce((sum, amount) => sum + amount, 0n)).toBe(1920362991946323257790n);
+    expect(delegatorCredits(1799280000 - 604800)).toEqual({});
+    expect(delegatorCredits(1799280000 + 604800)).toEqual({});
+  });
+
+  it("refuses a ledger that no longer matches its pinned root", () => {
+    const [entry] = loadRestatements("script/verify/invariants/restatements.vlcvx.json")
+      .filter((e) => e.target === "delegators");
+    const ledger = JSON.parse(fs.readFileSync(entry.creditsFile, "utf8"));
+    // Move one unit between two wallets: the total stays the same.
+    const [a, b] = Object.values<any>(ledger.claims).map((c) => Object.values<any>(c.tokens)[0]);
+    a.amount = String(BigInt(a.amount) + 1n);
+    b.amount = String(BigInt(b.amount) - 1n);
+    const creditsFile = path.join(dir, "credits.json");
+    fs.writeFileSync(creditsFile, JSON.stringify(ledger));
+    expect(() => delegatorCredits(entry.epoch, [{ ...entry, creditsFile }])).toThrow("drifted");
   });
 });
 
