@@ -1,10 +1,11 @@
 import { afterEach, describe, it, expect, vi } from "vitest";
 import { concatHex, getEventSelector, pad, toHex, zeroAddress, zeroHash, type TransactionReceipt, type Hex } from "viem";
-import { ALL_MIGHT_V2, CRVUSD, SCRVUSD, SWAP_EXECUTOR, VLCVX_DELEGATORS_MERKLE, VLCVX_RECIPIENT } from "../../utils/constants";
+import { ALL_MIGHT_V2, CRVUSD, SCRVUSD, SWAP_EXECUTOR, VLCVX_DELEGATORS_MERKLE, VLCVX_RECIPIENT, VOTIUM_FORWARDER } from "../../utils/constants";
 import {
   proceedsWeights,
   delegatorPrices,
   readProceeds,
+  unsoldTokens,
   usdToPico,
 } from "../../vlCVX/3_merkles/forwarderProceedsSplit";
 import { splitAmountByWeights } from "../../vlCVX/2_repartition/delegators";
@@ -84,6 +85,26 @@ describe("realized VoteMarket proceeds", () => {
       [{ [CRV]: { sold: 3n, shares: 1n }, [USG]: { sold: 1n, shares: 2n } }])).toThrow("entitled 0");
   });
 
+  it("leaves out only tokens never sold or dust at the last sale price", async () => {
+    const dollar = 10n ** 18n;
+    // USDC last sold at 2 crvUSD each, so ten reach the 20 crvUSD limit. The older price would reach it at 2.23.
+    const history = [[1_000_000n, 9n * dollar], [1_000_000n, 2n * dollar]];
+    const client = { getLogs: async ({ args, fromBlock }: any) => fromBlock > 25_904_232n || !args.sellToken.includes(USDC) ? [] :
+      history.map(([amountIn, measuredOut]) => ({ args: { sellToken: USDC, buyToken: CRVUSD, amountIn, measuredOut } })) } as any;
+    const batches = [{ [CRV]: { sold: 3n, shares: 8n } }];
+    const run = async (token: string, amount: bigint) => {
+      const curve = { [A]: { [CRV]: 3n } }, fxn = { [B]: { [token]: amount } };
+      const unsold = await unsoldTokens(client, 26_000_000n, curve, fxn, batches);
+      return { unsold, split: () => splitAmountByWeights(80n, proceedsWeights(curve, fxn, batches, unsold).weights) };
+    };
+    const never = await run(USG, 10n ** 40n);
+    expect(never.unsold).toEqual({ [USG]: 10n ** 40n });
+    expect(never.split()).toEqual({ [A]: 80n });
+    expect((await run(USDC, 9_999_999n)).split()).toEqual({ [A]: 80n });
+    expect((await run(USDC, 10_000_000n)).split).toThrow("Unmatched entitlement");
+    expect((await run(CRVUSD.toLowerCase(), 20n * dollar)).split).toThrow("Unmatched entitlement");
+  });
+
   it("pairs each sale with one mint to the distributor, even when a batch total looks correct", () => {
     const word = (n: number) => toHex(n, { size: 32 });
     const move = (address: Hex, from: Hex, to: Hex, n: number) => ({ address, data: word(n),
@@ -101,6 +122,12 @@ describe("realized VoteMarket proceeds", () => {
       to: "0x067e4f59f6bd026897d771fa430ca261d7c35205", logs: events } as unknown as TransactionReceipt,
       { txHash: zeroHash, amount: 9n }, votium);
     expect(read(logs)).toEqual({ [CRV]: { sold: 7n, shares: 4n }, [USDC]: { sold: 7n, shares: 5n } });
+    // crvUSD goes from its vault to the deposit without a sale, for exactly what left the vault.
+    const direct = (from: Hex, n: number) => [move(CRVUSD, from, ALL_MIGHT_V2, n), ...batch(USDC, 5).slice(3)];
+    expect(read([...batch(CRV, 4), ...direct(VLCVX_RECIPIENT, 6)])).toEqual({
+      [CRV]: { sold: 7n, shares: 4n }, [CRVUSD.toLowerCase()]: { sold: 6n, shares: 5n } });
+    expect(() => read([...batch(CRV, 4), ...direct(VLCVX_RECIPIENT, 7)])).toThrow("Unmatched sale");
+    expect(() => read([...batch(CRV, 4), ...direct(VOTIUM_FORWARDER as Hex, 6)])).toThrow("Unmatched sale");
     expect(() => read(logs, true)).toThrow("Unmatched sale");
     expect(() => read(logs.slice(0, -1))).toThrow("Unmatched sale");
     expect(() => read([...logs, logs[5]])).toThrow("Unmatched sale");
