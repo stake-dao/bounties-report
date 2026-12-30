@@ -5,6 +5,7 @@ import {
   proceedsWeights,
   delegatorPrices,
   readProceeds,
+  unsoldTokens,
   usdToPico,
 } from "../../vlCVX/3_merkles/forwarderProceedsSplit";
 import { splitAmountByWeights } from "../../vlCVX/2_repartition/delegators";
@@ -82,6 +83,26 @@ describe("realized VoteMarket proceeds", () => {
     expect(() => split(CRV, 3n, 0n)).toThrow("Invalid sale");
     expect(() => proceedsWeights({ [A]: { [CRV]: 3n } }, {},
       [{ [CRV]: { sold: 3n, shares: 1n }, [USG]: { sold: 1n, shares: 2n } }])).toThrow("entitled 0");
+  });
+
+  it("leaves out only tokens never sold or dust at the last sale price", async () => {
+    const dollar = 10n ** 18n;
+    // USDC last sold at 2 crvUSD each, so ten reach the 20 crvUSD limit. The older price would reach it at 2.23.
+    const history = [[1_000_000n, 9n * dollar], [1_000_000n, 2n * dollar]];
+    const client = { getLogs: async ({ args, fromBlock }: any) => fromBlock > 25_904_232n || !args.sellToken.includes(USDC) ? [] :
+      history.map(([amountIn, measuredOut]) => ({ args: { sellToken: USDC, buyToken: CRVUSD, amountIn, measuredOut } })) } as any;
+    const batches = [{ [CRV]: { sold: 3n, shares: 8n } }];
+    const run = async (token: string, amount: bigint) => {
+      const curve = { [A]: { [CRV]: 3n } }, fxn = { [B]: { [token]: amount } };
+      const unsold = await unsoldTokens(client, 26_000_000n, curve, fxn, batches);
+      return { unsold, split: () => splitAmountByWeights(80n, proceedsWeights(curve, fxn, batches, unsold).weights) };
+    };
+    const never = await run(USG, 10n ** 40n);
+    expect(never.unsold).toEqual({ [USG]: 10n ** 40n });
+    expect(never.split()).toEqual({ [A]: 80n });
+    expect((await run(USDC, 9_999_999n)).split()).toEqual({ [A]: 80n });
+    expect((await run(USDC, 10_000_000n)).split).toThrow("Unmatched entitlement");
+    expect((await run(CRVUSD.toLowerCase(), 20n * dollar)).split).toThrow("Unmatched entitlement");
   });
 
   it("pairs each sale with one mint to the distributor, even when a batch total looks correct", () => {

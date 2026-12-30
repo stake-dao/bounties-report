@@ -1,4 +1,4 @@
-import { getAddress, keccak256, parseAbi, parseEventLogs, stringToHex, zeroAddress, type TransactionReceipt } from "viem";
+import { getAddress, keccak256, parseAbi, parseEventLogs, stringToHex, zeroAddress, type PublicClient, type TransactionReceipt } from "viem";
 import { ALL_MIGHT_V2, CRVUSD, SCRVUSD, SWAP_EXECUTOR, VLCVX_DELEGATORS_MERKLE, VLCVX_RECIPIENT, VOTIUM_FORWARDER } from "../../utils/constants";
 import type { ScrvUsdTransfer } from "../votiumSplit";
 
@@ -10,6 +10,10 @@ const events = parseAbi([
 const voteMarket = keccak256(stringToHex("VLCVX_VM_TO_CRVUSD"));
 const votium = keccak256(stringToHex("VLCVX_VOTIUM_TO_CRVUSD"));
 type Proceeds = Record<string, { sold: bigint; shares: bigint }>;
+type Entitlements = Record<string, Record<string, bigint>>;
+const SWAP_EXECUTOR_DEPLOYED = 25904232n;
+// The sale job sells from $10. Twice that absorbs price moves since the last sale.
+const MIN_SALE = 20n * 10n ** 18n;
 
 // A transaction can contain several sales. Close each one at its own Deposit,
 // never allocate a transaction-wide mint by an estimated exchange rate.
@@ -94,8 +98,33 @@ export async function delegatorPrices(tokens: string[], period: number) {
 	return { asOf, prices, observations };
 }
 
-export function proceedsWeights(curve: Record<string, Record<string, bigint>>,
-	fxn: Record<string, Record<string, bigint>>, batches: Proceeds[]) {
+// A token without a sale brought nothing into the pot. Leave it out when we never sold it or when it is dust at our
+// last sale price. Anything else is a sale that failed, and stays unmatched in proceedsWeights.
+export async function unsoldTokens(client: Pick<PublicClient, "getLogs">, block: bigint,
+	curve: Entitlements, fxn: Entitlements, batches: Proceeds[]) {
+	const unsold: Record<string, bigint> = {};
+	for (const wallets of [curve, fxn]) for (const tokens of Object.values(wallets)) {
+		for (const [token, amount] of Object.entries(tokens)) {
+			if (amount && !batches.some(batch => batch[token])) unsold[token] = (unsold[token] ?? 0n) + amount;
+		}
+	}
+	const sellToken = Object.keys(unsold) as `0x${string}`[];
+	if (!sellToken.length) return unsold;
+	const last: Record<string, { sold: bigint; received: bigint }> = { [CRVUSD.toLowerCase()]: { sold: 1n, received: 1n } };
+	for (let fromBlock = SWAP_EXECUTOR_DEPLOYED; fromBlock <= block; fromBlock += 10_000n) {
+		const toBlock = fromBlock + 9_999n < block ? fromBlock + 9_999n : block;
+		for (const { args } of await client.getLogs({ address: SWAP_EXECUTOR, event: events[0], args: { sellToken }, fromBlock, toBlock, strict: true })) {
+			if (args.buyToken === CRVUSD) last[args.sellToken.toLowerCase()] = { sold: args.amountIn, received: args.measuredOut };
+		}
+	}
+	for (const [token, amount] of Object.entries(unsold)) {
+		const sale = last[token];
+		if (sale && amount * sale.received >= MIN_SALE * sale.sold) delete unsold[token];
+	}
+	return unsold;
+}
+
+export function proceedsWeights(curve: Entitlements, fxn: Entitlements, batches: Proceeds[], unsold: Record<string, bigint> = {}) {
 	const proceeds: Proceeds = {};
 	for (const batch of batches) for (const [token, sale] of Object.entries(batch)) {
 		if (sale.sold <= 0n || sale.shares <= 0n) throw new Error(`Invalid sale for ${token}`);
@@ -111,7 +140,7 @@ export function proceedsWeights(curve: Record<string, Record<string, bigint>>,
 	for (const platform of ["curve", "fxn"] as const) {
 		for (const [wallet, tokens] of Object.entries(platform === "curve" ? curve : fxn)) {
 			for (const [token, amount] of Object.entries(tokens)) {
-				if (!amount) continue;
+				if (!amount || unsold[token]) continue;
 				const sale = proceeds[token];
 				if (amount < 0n || !sale) throw new Error(`Unmatched entitlement for ${token}`);
 				used[token] = (used[token] ?? 0n) + amount;

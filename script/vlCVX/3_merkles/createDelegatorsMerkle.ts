@@ -33,6 +33,7 @@ import {
 	delegatorPrices,
 	proceedsWeights,
 	readProceeds,
+	unsoldTokens,
 } from "./forwarderProceedsSplit";
 import {
 	assertCarryoverMatchesChain,
@@ -299,7 +300,11 @@ async function processForwarders() {
 		const fxnFwdExact = fxnDelegationSummary
 			? getExactGroupAmounts(fxnDelegationSummary, "forwarders")
 			: {};
-		const { weights, sources, proceeds, denominator } = proceedsWeights(curveFwdExact, fxnFwdExact, batches);
+		const unsold = await unsoldTokens(publicClient, BigInt(currentBlock), curveFwdExact, fxnFwdExact, batches);
+		for (const [token, amount] of Object.entries(unsold)) {
+			console.warn(`⚠️ ${token}: ${amount} base units had no sale and stay in the reward vault, outside this split`);
+		}
+		const { weights, sources, proceeds, denominator } = proceedsWeights(curveFwdExact, fxnFwdExact, batches, unsold);
 		const walletScrvUsd = splitAmountByWeights(availableForDistribution, weights);
 
 		// Keep the market sanity gate separate. Quotes can stop generation, never resize payments.
@@ -371,6 +376,7 @@ async function processForwarders() {
 					weightDenominator: denominator.toString(),
 					proceeds: Object.fromEntries(Object.entries(proceeds).map(([token, sale]) =>
 						[token, { sold: sale.sold.toString(), shares: sale.shares.toString() }])),
+					unsold: Object.fromEntries(Object.entries(unsold).map(([token, amount]) => [token, amount.toString()])),
 					// The window the pot was measured over, so verifiers re-read
 					// exactly what this run saw instead of "everything up to now",
 					// which drifts as soon as another deposit lands.

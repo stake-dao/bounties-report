@@ -43,6 +43,12 @@ crvUSD transfer, sCRVUSD mint and vault deposit. Sum each wallet’s units earne
 pot once by these weights, breaking equal remainders by lowercase address.
 Watchdog rebuilds the amounts from chain evidence without our breakdown.
 
+A token without a sale is left out of the split when the executor never sold it
+for crvUSD, or when its amount is worth less than 20 crvUSD at our last sale
+price. It stays in the reward vault, and the breakdown lists it under `unsold`.
+Any other missing sale stops generation. Watchdog applies the same rule, so
+change both together.
+
 The separate market check still requests Tuesday 07:45 UTC DefiLlama history
 (04:00–08:00 UTC observations), checks stablecoin pegs and compares GeckoTerminal.
 It can stop generation. A revised quote cannot move money between wallets.
