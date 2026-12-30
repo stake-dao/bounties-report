@@ -30,10 +30,10 @@ const VLCVX_ABI = parseAbi([
 // the final state can only be read after that overtime.
 const EQUALIZER_OVERTIME = 600;
 
-// A round's end is fixed in advance, whenever it is actually opened, so a
-// finalized round may still have left voters no time to vote. Require it to be
-// open for at least one day: the shortest vote the platform itself allows
-// (MIN_PROPOSAL_DURATION). Watchdog applies the same rule: change both together.
+// A round's end is fixed in advance, whenever it is actually opened. Require the
+// round to be open for at least one day: the shortest vote the platform itself
+// allows (MIN_PROPOSAL_DURATION). The same limit is enforced by an independent
+// check: change both together.
 const MIN_VOTING_WINDOW = 86400;
 
 // Public gateways shed oversized eth_calls under load ("evm timeout",
