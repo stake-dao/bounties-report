@@ -285,23 +285,14 @@ jobs:
           CURRENT_PERIOD=$(( CURRENT_TIMESTAMP / WEEK * WEEK ))
           echo "current=$CURRENT_PERIOD" >> $GITHUB_OUTPUT
 
-      - name: Check if already published
-        if: inputs.step == 'publish'
+      - name: Check if voters already published
+        if: inputs.type == 'voters' && inputs.step == 'publish'
         id: check_published
         env:
-          TYPE: ${{ inputs.type }}
           PERIOD: ${{ steps.period.outputs.current }}
         run: |
-          SOURCE_DIR="bounties-reports/${PERIOD}/vlCVX"
-          LATEST_DIR="bounties-reports/latest/vlCVX"
-
-          if [ "$TYPE" == "voters" ]; then
-            SOURCE_FILE="${SOURCE_DIR}/vlcvx_merkle.json"
-            LATEST_FILE="${LATEST_DIR}/vlcvx_merkle.json"
-          else
-            SOURCE_FILE="${SOURCE_DIR}/merkle_data_delegators.json"
-            LATEST_FILE="${LATEST_DIR}/vlcvx_merkle_delegators.json"
-          fi
+          SOURCE_FILE="bounties-reports/${PERIOD}/vlCVX/vlcvx_merkle.json"
+          LATEST_FILE="bounties-reports/latest/vlCVX/vlcvx_merkle.json"
 
           # Check if source file exists
           if [ ! -f "${SOURCE_FILE}" ]; then
@@ -334,15 +325,16 @@ jobs:
 
       # ── Compute APR (delegators only — needs sCRVUSD transfers from Tuesday distribution) ──
       - name: Compute APR
-        if: inputs.type == 'delegators' && inputs.step == 'publish' && steps.check_published.outputs.skip != 'true' && steps.verify.outputs.skip != 'true'
+        if: inputs.type == 'delegators' && inputs.step == 'publish' && steps.verify.outputs.skip == 'false'
         run: pnpm tsx script/helpers/computevlCVXDelegatorsAPR.ts
         env:
+          DELEGATORS_PERIOD: ${{ steps.verify.outputs.period }}
           EXPLORER_KEY: ${{ secrets.ETHERSCAN_TOKEN }}
           WEB3_ALCHEMY_API_KEY: ${{ secrets.WEB3_ALCHEMY_API_KEY }}
           ROUTEMESH_API_KEY: ${{ secrets.ROUTEMESH_API_KEY }}
 
       - name: Publish voters to latest
-        if: inputs.type == 'voters' && inputs.step == 'publish' && steps.check_published.outputs.skip != 'true' && steps.verify.outputs.skip != 'true'
+        if: inputs.type == 'voters' && inputs.step == 'publish' && steps.verify.outputs.skip == 'false'
         env:
           PERIOD: ${{ steps.period.outputs.current }}
         run: |
@@ -358,19 +350,17 @@ jobs:
           done
 
       - name: Publish delegators to latest
-        if: inputs.type == 'delegators' && inputs.step == 'publish' && steps.check_published.outputs.skip != 'true' && steps.verify.outputs.skip != 'true'
+        if: inputs.type == 'delegators' && inputs.step == 'publish' && steps.verify.outputs.skip == 'false'
         env:
-          PERIOD: ${{ steps.period.outputs.current }}
+          PERIOD: ${{ steps.verify.outputs.period }}
+          SOURCE_FILE: ${{ steps.verify.outputs.source }}
         run: |
           mkdir -p "bounties-reports/latest/vlCVX"
-          cp "bounties-reports/${PERIOD}/vlCVX/merkle_data_delegators.json" "bounties-reports/latest/vlCVX/vlcvx_merkle_delegators.json"
-
-          if [ -f "bounties-reports/${PERIOD}/vlCVX/APRs.json" ]; then
-            cp "bounties-reports/${PERIOD}/vlCVX/APRs.json" "bounties-reports/latest/vlCVX/APRs.json"
-          fi
+          cp "$SOURCE_FILE" "bounties-reports/latest/vlCVX/vlcvx_merkle_delegators.json"
+          cp "bounties-reports/${PERIOD}/vlCVX/APRs.json" "bounties-reports/latest/vlCVX/APRs.json"
 
       - name: Commit publish
-        if: inputs.step == 'publish' && steps.check_published.outputs.skip != 'true' && steps.verify.outputs.skip != 'true'
+        if: inputs.step == 'publish' && steps.verify.outputs.skip == 'false'
         uses: ./.github/actions/commit-and-push
         with:
           message: "chore: vlCVX publish-${{ inputs.type }} [${{ inputs.dispatch_id }}]"

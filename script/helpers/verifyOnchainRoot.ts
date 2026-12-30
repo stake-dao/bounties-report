@@ -1,6 +1,10 @@
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { VLCVX_DELEGATORS_MERKLE, WEEK } from "../utils/constants";
 import { getClient } from "../utils/getClients";
+import { findMerkleMatchingRoot } from "../utils/merkle/findPreviousMerkle";
+import { loadArtifact } from "../verify/invariants/artifact";
+import type { Violation } from "../verify/invariants/types";
 
 const URD_ABI = [
   {
@@ -33,10 +37,6 @@ interface FileSpec {
   distributor: `0x${string}`;
 }
 
-const VLCVX_DELEGATORS: Record<number, `0x${string}`> = {
-  1: "0x17F513CDE031C8B1E878Bde1Cb020cE29f77f380",
-};
-
 const VLCVX_VOTERS: Record<number, `0x${string}`> = {
   1: "0x000000006feeE0b7a0564Cd5CeB283e10347C4Db",
   10: "0x000000006feeE0b7a0564Cd5CeB283e10347C4Db",
@@ -44,32 +44,42 @@ const VLCVX_VOTERS: Record<number, `0x${string}`> = {
   8453: "0x000000006feeE0b7a0564Cd5CeB283e10347C4Db",
 };
 
-function collectFiles(target: Target, period: number): FileSpec[] {
-  const vlcvxDir = path.join("bounties-reports", String(period), "vlCVX");
-  const files: FileSpec[] = [];
+// Activation can cross Thursday 00:00 UTC. Only the active root identifies
+// the claimable list, even if a newer candidate is already in the repository.
+export function resolveDelegatorPublication(activeRoot: string, period: number, reportsRoot = "bounties-reports") {
+  const relPath = "vlCVX/merkle_data_delegators.json";
+  const { foundAt } = findMerkleMatchingRoot(period, relPath, activeRoot, { reportsRoot, includeCurrent: true });
+  if (!foundAt) throw new Error(`No delegator proofs match active root ${activeRoot}`);
 
-  if (target === "delegators") {
-    files.push({
-      path: path.join(vlcvxDir, "merkle_data_delegators.json"),
-      chainId: 1,
-      distributor: VLCVX_DELEGATORS[1],
-    });
-    return files;
+  const violations: Violation[] = [];
+  const artifact = loadArtifact(
+    { target: "delegators", chainId: 1, distributor: VLCVX_DELEGATORS_MERKLE, relPath },
+    foundAt, violations,
+  );
+  if (violations.length || artifact?.declaredRoot !== activeRoot.toLowerCase()) {
+    throw new Error(`Invalid delegator proofs in ${foundAt}: ${violations[0]?.detail ?? "root mismatch"}`);
   }
+  const sourcePeriod = Number(path.basename(path.dirname(path.dirname(foundAt))));
+  if (!Number.isSafeInteger(sourcePeriod) || sourcePeriod <= 0 || sourcePeriod % WEEK !== 0) {
+    throw new Error(`Invalid delegator period in ${foundAt}`);
+  }
+  const latest = path.join(reportsRoot, "latest/vlCVX/vlcvx_merkle_delegators.json");
+  const skip = existsSync(latest) && readFileSync(latest).equals(readFileSync(foundAt));
+  return { source: foundAt, period: sourcePeriod, skip };
+}
 
-  if (target === "voters") {
-    files.push({
-      path: path.join(vlcvxDir, "vlcvx_merkle.json"),
-      chainId: 1,
-      distributor: VLCVX_VOTERS[1],
-    });
-    for (const chainId of [10, 42161, 8453]) {
-      const p = path.join(vlcvxDir, `vlcvx_merkle_${chainId}.json`);
-      if (existsSync(p)) {
-        files.push({ path: p, chainId, distributor: VLCVX_VOTERS[chainId] });
-      }
+function collectVoterFiles(period: number): FileSpec[] {
+  const vlcvxDir = path.join("bounties-reports", String(period), "vlCVX");
+  const files: FileSpec[] = [{
+    path: path.join(vlcvxDir, "vlcvx_merkle.json"),
+    chainId: 1,
+    distributor: VLCVX_VOTERS[1],
+  }];
+  for (const chainId of [10, 42161, 8453]) {
+    const p = path.join(vlcvxDir, `vlcvx_merkle_${chainId}.json`);
+    if (existsSync(p)) {
+      files.push({ path: p, chainId, distributor: VLCVX_VOTERS[chainId] });
     }
-    return files;
   }
 
   return files;
@@ -189,11 +199,7 @@ async function verifyFile(spec: FileSpec): Promise<VerifyResult> {
 function emitOutput(key: string, value: string) {
   const out = process.env.GITHUB_OUTPUT;
   if (!out) return;
-  try {
-    appendFileSync(out, `${key}=${value}\n`);
-  } catch {
-    // ignore: step continues; CI will surface as missing output
-  }
+  appendFileSync(out, `${key}=${value}\n`);
 }
 
 function parseArg(name: string): string | undefined {
@@ -223,7 +229,18 @@ async function main() {
     process.exit(2);
   }
 
-  const files = collectFiles(target, period);
+  if (target === "delegators") {
+    const client = await getClient(1);
+    const root = await client.readContract({ address: VLCVX_DELEGATORS_MERKLE, abi: URD_ABI, functionName: "root" });
+    const publication = resolveDelegatorPublication(root, period);
+    console.log(`Active root ${root}: ${publication.source}, already published=${publication.skip}`);
+    emitOutput("source", publication.source);
+    emitOutput("period", String(publication.period));
+    emitOutput("skip", String(publication.skip));
+    return;
+  }
+
+  const files = collectVoterFiles(period);
   const missingMain = !existsSync(files[0].path);
   if (missingMain) {
     console.error(`Source file not found: ${files[0].path}`);

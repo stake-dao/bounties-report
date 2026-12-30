@@ -1,10 +1,6 @@
 /**
- * Price sanity gate for the Tuesday value-weighted forwarder split.
- *
- * The split only uses price RATIOS, so a single wrong price legally moves
- * money between forwarders while every conservation check (pot == on-chain
- * sCRVUSD, per-wallet wei-exactness, group totals) still passes. Two anchors
- * close that hole:
+ * Market sanity gate for Tuesday. Quotes can block generation but never
+ * enter the realized-proceeds weights. Two checks apply:
  *
  *   1. USD-pegged stables must price inside a hard band — unless BOTH
  *      sources agree the peg is genuinely off (a real depeg is correct data
@@ -69,7 +65,7 @@ const relDeviation = (a: number, b: number): number =>
  * independent cross source. Pure — callers fetch, this decides.
  */
 export const validatePriceVector = (input: {
-  /** tokenLower -> primary USD price (the vector the split will use). */
+  /** tokenLower -> primary USD price for the market check. */
   pricesUsd: Record<string, number>;
   /** tokenLower -> independent second-source USD price (may be sparse). */
   crossPricesUsd: Record<string, number>;
@@ -89,8 +85,6 @@ export const validatePriceVector = (input: {
   for (const [token, price] of Object.entries(input.pricesUsd)) {
     const t = token.toLowerCase();
     if (!Number.isFinite(price) || price <= 0) {
-      // computeValueWeights already hard-fails on non-positive prices; this
-      // guard keeps the sanity report coherent if ordering ever changes.
       failures.push(`${t}: non-positive primary price ${price}`);
       deviations[t] = null;
       continue;
