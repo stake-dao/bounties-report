@@ -38,9 +38,11 @@ pot from `totalPerGroup.forwarders`.
 
 **Tuesday proceeds.** For each VoteMarket token, match the quantity sold to the
 pooled entitlement across Curve and FXN. Each sale must have its own matching
-crvUSD transfer, sCRVUSD mint and vault deposit. Sum each wallet’s units earned
-× shares minted ÷ units sold across tokens without rounding. Split the adjusted
-pot once by these weights, breaking equal remainders by lowercase address.
+crvUSD transfer, sCRVUSD mint and vault deposit. crvUSD rewards need no sale: the
+amount leaving the vault must be deposited in full, and counts as sold. Sum each
+wallet’s units earned × shares minted ÷ units sold across tokens without rounding.
+Split the adjusted pot once by these weights, breaking equal remainders by
+lowercase address.
 Watchdog rebuilds the amounts from chain evidence without our breakdown.
 
 A token without a sale is left out of the split when the executor never sold it
