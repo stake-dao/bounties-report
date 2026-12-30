@@ -71,7 +71,7 @@ weeks), R2 row provenance, R3 swap conservation, R4 rate sanity, R5 WETH ledger.
 **Reconstruction (reconstructSdMerkle, V1–V11):** V1 rebuild, V2 conservation, V3
 continuity, V4 attribution (Botmarket sd events), V8 scope, V9 snapshot eligibility,
 V10 registry, V11 APR presence. `checkBeforeSetRoots` runs V1/V3/V5/V6/V7/V8 (V5 funding
-two-way, V6 surplus, V7 ordering).
+shortage, V6 surplus, V7 ordering).
 
 ---
 
