@@ -10,6 +10,7 @@ import {
   MERKLE_CREATION_BLOCK_ETH,
   SDBAL_SPACE,
   SDCRV_SPACE,
+  SPACE_TO_CHAIN_ID,
   SPECTRA_SPACE,
   getClient,
 } from "./constants";
@@ -512,6 +513,17 @@ interface Voter {
 }
 
 /**
+ * Snapshot counts voting power and delegations at the snapshot block. List delegators
+ * at that same time: a wallet that changes delegate before the proposal is created
+ * would otherwise be paid through both its old and its new delegate.
+ */
+export async function getSnapshotTimestamp(space: string, proposal: { snapshot: string }): Promise<number> {
+  const client = await getClient(Number(SPACE_TO_CHAIN_ID[space]));
+  const block = await client.getBlock({ blockNumber: BigInt(proposal.snapshot) });
+  return Number(block.timestamp);
+}
+
+/**
  * Will fetch auto voter delegators at the snapshot block number and add them as voters
  */
 export const addVotersFromAutoVoter = async (
@@ -540,10 +552,9 @@ export const addVotersFromAutoVoter = async (
   const primary = await getClient(1);
   const voteBlock = await blockAtOrBefore(primary, voteTime);
 
-  // Get all delegators until proposal creation
   const delegators = await processAllDelegators(
     space,
-    proposal.created,
+    await getSnapshotTimestamp(space, proposal),
     AUTO_VOTER_DELEGATION_ADDRESS
   );
 

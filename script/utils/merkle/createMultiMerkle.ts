@@ -28,6 +28,7 @@ import {
   getAllAccountClaimedSinceLastFreeze,
   getChoiceWhereExistsBribe,
   getDelegationVotingPower,
+  getSnapshotTimestamp,
 } from "../utils";
 import { Log, MerkleStat, type Proposal } from "../types";
 import MerkleTree from "merkletreejs";
@@ -108,7 +109,6 @@ export const createMultiMerkle = async (
   const network = SPACE_TO_NETWORK[space];
 
   for (const id of ids) {
-    // Get the proposal to find the create timestamp
     const proposal = await getProposal(id);
     if (space === SDCRV_SPACE || space === SDFXN_SPACE) {
       await checkDelegationPair(SPACE_TO_CHAIN_ID[space], proposal.created);
@@ -128,7 +128,7 @@ export const createMultiMerkle = async (
 
     const delegators = await processAllDelegators(
       space,
-      proposal.created,
+      await getSnapshotTimestamp(space, proposal),
       DELEGATION_ADDRESS
     );
 

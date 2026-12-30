@@ -32,16 +32,17 @@ vi.mock("../../utils/constants", async (importOriginal) => {
       getBlock: async ({ blockNumber }: { blockNumber: bigint }) => ({
         timestamp: BigInt(autoVoter.created) + (blockNumber - BigInt(VOTE_BLOCK)) * 12n,
       }),
-      multicall: async (args: { blockNumber?: unknown }) => {
+      multicall: async (args: { blockNumber?: unknown; contracts: { args: string[] }[] }) => {
         capturedBlockNumbers.push(args.blockNumber);
-        return [{ status: "success", result: registrationAt(args.blockNumber) }];
+        return args.contracts.map(({ args: [user] }) => (
+          { status: "success", result: { ...registrationAt(args.blockNumber), user } }));
       },
     }),
   };
 });
 
 vi.mock("../../utils/cacheUtils", () => ({
-  processAllDelegators: async () => [USER],
+  processAllDelegators: vi.fn(async () => [USER]),
 }));
 
 vi.mock("../../utils/chainUtils", () => ({
@@ -54,11 +55,12 @@ vi.mock("axios", () => ({
   default: {
     post: async (_url: string, body: any) => {
       scoreRequests.push(body.params);
-      return { data: { result: { scores: [{ [USER]: 7093281.81 }] } } };
+      return { data: { result: { scores: [Object.fromEntries(body.params.addresses.map((a: string) => [a, 7093281.81]))] } } };
     },
   },
 }));
 
+import { processAllDelegators } from "../../utils/cacheUtils";
 import { getBlockNumberByTimestamp } from "../../utils/chainUtils";
 import { getVotingPower } from "../../utils/snapshot";
 import { addVotersFromAutoVoter, getDelegationVotingPower } from "../../utils/utils";
@@ -154,6 +156,16 @@ describe("addVotersFromAutoVoter vote-block reads", () => {
     expect(directEntries).toHaveLength(1);
     expect(directEntries[0]).toBe(directBallot);
     expect(directEntries[0].vp).toBe(123);
+  });
+
+  it("does not pay a wallet that joined the auto voter between the snapshot and proposal creation", async () => {
+    const late = "0x" + "99".repeat(20);
+    vi.mocked(processAllDelegators).mockImplementationOnce(async (_space, timestamp) =>
+      timestamp >= proposal.created - 60 ? [USER, late] : [USER]);
+    const voters = await addVotersFromAutoVoter(
+      proposal.space.id, proposal, [autoVoter], addressesPerChoice, [autoVoter],
+    );
+    expect(voters.map(v => v.voter)).toEqual([USER]);
   });
 
   it("throws when the bot vote block cannot be resolved", async () => {
