@@ -52,6 +52,7 @@ class RateLimiter {
 }
 
 const rateLimiter = new RateLimiter(5);
+const LOG_PAGE_SIZE = 1000;
 
 class BlockchainExplorerUtils {
   private readonly baseUrl: string;
@@ -137,6 +138,32 @@ class BlockchainExplorerUtils {
     throw new Error(`Explorer retry budget exhausted (${context})`);
   }
 
+  private async readLogRange(
+    address: string | undefined,
+    fromBlock: number,
+    toBlock: number,
+    topics: { [key: string]: string },
+    chain_id: number
+  ): Promise<{ result: any[] }> {
+    let url = `${this.baseUrl}?chainid=${chain_id}&module=logs&action=getLogs&fromBlock=${fromBlock}&toBlock=${toBlock}&apikey=${this.apiKey}`;
+    if (address !== undefined) url += `&address=${address}`;
+    Object.entries(topics).forEach(([key, value]) => {
+      url += `&topic${key}_${parseInt(key) + 1}_opr=and&topic${key}=${value}`;
+    });
+
+    const response = await this.makeRequest(`${url}&page=1&offset=${LOG_PAGE_SIZE}`);
+    if (response.result.length < LOG_PAGE_SIZE) return response;
+
+    // A full page may be incomplete. Split by block to avoid the pagination window limit.
+    if (fromBlock >= toBlock) {
+      throw new Error(`Cannot confirm complete explorer logs (chain=${chain_id}, block=${fromBlock}): full page`);
+    }
+    const mid = Math.floor((fromBlock + toBlock) / 2);
+    const left = await this.readLogRange(address, fromBlock, mid, topics, chain_id);
+    const right = await this.readLogRange(address, mid + 1, toBlock, topics, chain_id);
+    return { ...response, result: left.result.concat(right.result) };
+  }
+
   async getLogsByAddressAndTopics(
     address: string,
     fromBlock: number,
@@ -144,12 +171,7 @@ class BlockchainExplorerUtils {
     topics: { [key: string]: string },
     chain_id: number
   ) {
-    let url = `${this.baseUrl}?chainid=${chain_id}&module=logs&action=getLogs&fromBlock=${fromBlock}&toBlock=${toBlock}&address=${address}&apikey=${this.apiKey}`;
-    Object.entries(topics).forEach(([key, value]) => {
-      url += `&topic${key}_${parseInt(key) + 1}_opr=and&topic${key}=${value}`;
-    });
-
-    return this.makeRequest(url);
+    return this.readLogRange(address, fromBlock, toBlock, topics, chain_id);
   }
 
   async getLogsByAddressesAndTopics(
@@ -167,15 +189,8 @@ class BlockchainExplorerUtils {
       for (let currentBlock = fromBlock; currentBlock <= toBlock; currentBlock += CHUNK_SIZE) {
         const chunkEndBlock = Math.min(currentBlock + CHUNK_SIZE - 1, toBlock);
 
-        let url = `${this.baseUrl}?chainid=${chain_id}&module=logs&action=getLogs&fromBlock=${currentBlock}&toBlock=${chunkEndBlock}&address=${address}&apikey=${this.apiKey}`;
-        Object.entries(topics).forEach(([key, value]) => {
-          url += `&topic${key}_${parseInt(key) + 1}_opr=and&topic${key}=${value}`;
-        });
-
-        const response = await this.makeRequest(url);
-        if (response?.result?.length) {
-          results.push(...response.result);
-        }
+        const response = await this.readLogRange(address, currentBlock, chunkEndBlock, topics, chain_id);
+        for (const log of response.result) results.push(log);
       }
     }
 
@@ -220,15 +235,8 @@ class BlockchainExplorerUtils {
     for (let currentBlock = fromBlock; currentBlock <= toBlock; currentBlock += CHUNK_SIZE) {
       const chunkEndBlock = Math.min(currentBlock + CHUNK_SIZE - 1, toBlock);
 
-      let url = `${this.baseUrl}?chainid=${chain_id}&module=logs&action=getLogs&fromBlock=${currentBlock}&toBlock=${chunkEndBlock}&apikey=${this.apiKey}`;
-      for (const [key, value] of Object.entries(topics)) {
-        url += `&topic${key}_${Number.parseInt(key) + 1}_opr=and&topic${key}=${value}`;
-      }
-
-      const response = await this.makeRequest(url);
-      if (response?.result?.length) {
-        results.push(...response.result);
-      }
+      const response = await this.readLogRange(undefined, currentBlock, chunkEndBlock, topics, chain_id);
+      for (const log of response.result) results.push(log);
     }
 
     return { result: results };

@@ -44,6 +44,53 @@ it("preserves logs and numeric block resolutions, including all chunk boundaries
   expect(await block).toBe(12345);
 });
 
+function serveLogs(events: { blockNumber: number; logIndex: number }[]) {
+  fetcher.mockImplementation(async url => {
+    const p = new URL(url).searchParams;
+    const rows = events.filter(e => e.blockNumber >= Number(p.get("fromBlock")) && e.blockNumber <= Number(p.get("toBlock")));
+    return response({ ...ok, result: rows.slice(0, 1000) });
+  });
+}
+
+it.each([
+  [999, 1], [1000, 3], [1001, 3],
+])("reads %i logs across adjacent blocks without overlap", async (count, requests) => {
+  const events = Array.from({ length: count }, (_, i) => ({ blockNumber: i < 500 ? 15 : 16, logIndex: i }));
+  serveLogs(events);
+  const pending = logs();
+  await vi.runAllTimersAsync();
+  expect(await pending).toEqual({ ...ok, result: events });
+  expect(fetcher).toHaveBeenCalledTimes(requests);
+  for (const [url] of fetcher.mock.calls) {
+    const p = new URL(url).searchParams;
+    expect([p.get("page"), p.get("offset")]).toEqual(["1", "1000"]);
+  }
+});
+
+it("keeps address and topic filters when splitting nested full chunks", async () => {
+  const events = Array.from({ length: 1001 }, (_, i) => ({ blockNumber: i < 700 ? 10 : 11, logIndex: i }));
+  serveLogs(events);
+  for (const address of ["A", null]) {
+    fetcher.mockClear();
+    const pending = address
+      ? explorer.getLogsByAddressesAndTopics([address], 10, 13, { "1": "0xbeef" }, 8453)
+      : explorer.getLogsByTopics(10, 13, { "1": "0xbeef" }, 8453);
+    await vi.runAllTimersAsync();
+    expect(await pending).toEqual({ result: events });
+    for (const [url] of fetcher.mock.calls) {
+      const p = new URL(url).searchParams;
+      expect([p.get("chainid"), p.get("address"), p.get("topic1"), p.get("topic1_2_opr")]).toEqual(["8453", address, "0xbeef", "and"]);
+    }
+  }
+});
+
+it("rejects the whole read if a single block still fills a page", async () => {
+  serveLogs(Array.from({ length: 1001 }, (_, i) => ({ blockNumber: i === 0 ? 10 : 11, logIndex: i })));
+  const pending = expect(explorer.getLogsByTopics(10, 11, {}, 56)).rejects.toThrow(/chain=56.*block=11/);
+  await vi.runAllTimersAsync();
+  await pending;
+});
+
 it("paces requests across factory instances without a burst", async () => {
   const starts: number[] = [];
   fetcher.mockImplementation(async () => { starts.push(Date.now()); return response(ok); });
