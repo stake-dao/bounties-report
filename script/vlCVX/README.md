@@ -135,7 +135,8 @@ applies the same rule from chain evidence, so change both together.
 The amounts per wallet live in `credits/`, pinned by root and period in
 `script/verify/invariants/restatements.vlcvx.json`. The breakdown records them as
 `credits`, and `availableForDistribution` stays the weekly pot. The independent
-check holds its own copy for the same period and refuses anything else.
+check holds its own copy for the same period and refuses anything else. Never
+move an entry to another period once its list is active: it would apply twice.
 
 Everything comes from chain state plus committed artifacts, so a
 `FORCE_MERKLE` re-run reproduces the same numbers, and a carryover is
