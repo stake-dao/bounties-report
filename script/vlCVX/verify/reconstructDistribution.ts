@@ -14,12 +14,18 @@
  *    per gauge / group / token (routing: pooled = forwarders behind
  *    VLCVX_POOLED_DELEGATES; everyone else raw)
  * 4. Reconstruction — direct legs + raw-routed delegation legs + raw Votium
- *    legs === merkle week delta, wallet×token, wei-exact, no extras either way
+ *    legs === merkle week delta, wallet×token, wei-exact, no extras either way.
+ *    Raw Votium legs are recomputed with the builder's USD floor: a wallet
+ *    under it gets no leaf, its value settles through the Tuesday pot
  * 5. Pooled containment — pooled wallets carry no unexplained delta here
  * 6. Votium legality — every raw Votium payee either forwards to the Stake DAO
  *    forwarder per the registry facts, or voted its own vlCVX this round
  * 7. Claimed cap — raw Votium paid per token <= claimed from Votium
  * 8. Withdrawal — votium_thursday_withdrawal equals the log's totalRewardsPaid
+ *    and the recomputed raw Votium totals; it may be absent only when no
+ *    wallet reaches the floor
+ * 9. Votium floor — judged without the builder's function: a wallet clearly
+ *    above the floor is paid its attributed wei, one clearly under it is not
  *
  * Non-claim weeks (no votium_forwarders_log) skip checks 6-8 and reconstruct
  * from gauge legs only.
@@ -35,6 +41,11 @@ import * as path from "path";
 import { keccak256, encodeAbiParameters, concat, getAddress } from "viem";
 import { WEEK, VLCVX_POOLED_DELEGATES } from "../../utils/constants";
 import { getClient } from "../../utils/getClients";
+import {
+  computeVotiumRawPayouts,
+  MIN_VOTIUM_RAW_PAYOUT_USD,
+  type VotiumRawPayoutsResult,
+} from "../../utils/votiumRawPayouts";
 import {
   CheckResult,
   REPORTS_DIR,
@@ -171,6 +182,58 @@ function verifyProofs(merkle: any): CheckResult {
   };
 }
 
+/**
+ * The check's own copy of the Votium payout floor, deliberately not imported
+ * from utils/votiumRawPayouts. vlcvxThursdayVotiumFloor.test.ts fails when the
+ * two differ, so a change of the floor is caught at merge, not on a Thursday.
+ */
+export const VOTIUM_FLOOR_USD = 1;
+const VOTIUM_FLOOR_SLACK_USD = 0.01;
+
+/**
+ * The floor decision, judged without the builder's function: plain USD sums
+ * against the check's own floor. Within the slack either decision passes, so
+ * rounding at the boundary cannot block a payout. Outside it, a wallet above
+ * the floor must be paid, a wallet under it must not, and a paid wallet gets
+ * exactly its attributed wei. Returns one line per wallet that breaks this.
+ */
+export function checkVotiumFloor(
+  tokenAllocations: Record<string, Record<string, { amountWei: string; usd: number }>>,
+  payouts: Record<string, Record<string, bigint>>
+): string[] {
+  const owed = new Map<string, { usd: number; tokens: Map<string, bigint> }>();
+  for (const [w, tokens] of Object.entries(tokenAllocations)) {
+    const entry = owed.get(lc(w)) ?? { usd: 0, tokens: new Map<string, bigint>() };
+    owed.set(lc(w), entry);
+    for (const [t, leg] of Object.entries(tokens)) {
+      const wei = BigInt(leg.amountWei);
+      if (wei === 0n) continue;
+      entry.tokens.set(lc(t), (entry.tokens.get(lc(t)) ?? 0n) + wei);
+      entry.usd += Math.max(Number(leg.usd), 0);
+    }
+  }
+  const problems: string[] = [];
+  for (const [w, { usd, tokens }] of owed) {
+    const paid = payouts[w];
+    if (!paid) {
+      // NaN fails both comparisons, so an unreadable USD value is a problem.
+      if (tokens.size > 0 && !(usd < VOTIUM_FLOOR_USD + VOTIUM_FLOOR_SLACK_USD)) {
+        problems.push(`${shortAddr(w)} unpaid at ${usd.toFixed(2)} USD`);
+      }
+      continue;
+    }
+    if (!(usd >= VOTIUM_FLOOR_USD - VOTIUM_FLOOR_SLACK_USD)) {
+      problems.push(`${shortAddr(w)} paid at ${usd.toFixed(2)} USD`);
+    }
+    const exact = Object.keys(paid).length === tokens.size && [...tokens].every(([t, wei]) => paid[t] === wei);
+    if (!exact) problems.push(`${shortAddr(w)} paid amounts differ from its attribution`);
+  }
+  for (const w of Object.keys(payouts)) {
+    if (!owed.has(lc(w))) problems.push(`${shortAddr(w)} paid without an attribution`);
+  }
+  return problems;
+}
+
 async function main() {
   const timestamp = parseTimestamp();
   console.log(`\nvlCVX Thursday reconstruction — week ${timestamp}`);
@@ -271,11 +334,28 @@ async function main() {
   // Non-claim weeks still write a stub log ({timestamp, message}) — only a
   // log carrying forwardersData marks a claim week.
   const isClaimWeek = log?.forwardersData != null;
+  const claimedPath = path.join(WEEKLY_BOUNTIES_DIR, String(timestamp), "votium/claimed_bounties_convex.json");
   const votiumWallets = new Set<string>();
+  // Same rule as the builder, recomputed from the attribution and the claims:
+  // a wallet under the USD floor is not paid a raw leaf.
+  let votiumPaid: VotiumRawPayoutsResult | null = null;
+  // Why the payouts could not be recomputed; reported as a failed check below.
+  let votiumError = "";
+  const tokenAllocations = isClaimWeek ? log.forwardersData.tokenAllocations ?? {} : {};
   if (isClaimWeek) {
-    for (const [w, tokens] of Object.entries<any>(log.forwardersData.tokenAllocations)) {
-      votiumWallets.add(lc(w));
-      for (const [t, leg] of Object.entries<any>(tokens)) addLeg(w, t, leg.amountWei, "votium");
+    for (const w of Object.keys(tokenAllocations)) votiumWallets.add(lc(w));
+    try {
+      if (!fileExists(claimedPath)) throw new Error("votium/claimed_bounties_convex.json is missing");
+      votiumPaid = computeVotiumRawPayouts({
+        claimedBounties: readJSON(claimedPath),
+        minimumPayoutUsd: MIN_VOTIUM_RAW_PAYOUT_USD,
+        tokenAllocations,
+      });
+    } catch (error) {
+      votiumError = error instanceof Error ? error.message : String(error);
+    }
+    for (const [w, tokens] of Object.entries(votiumPaid?.payouts ?? {})) {
+      for (const [t, amt] of Object.entries(tokens)) addLeg(w, t, amt.toString(), "votium");
     }
   }
 
@@ -348,7 +428,20 @@ async function main() {
       ])
     );
 
-    const claimedPath = path.join(WEEKLY_BOUNTIES_DIR, String(timestamp), "votium/claimed_bounties_convex.json");
+    const floorProblems = votiumPaid ? checkVotiumFloor(tokenAllocations, votiumPaid.payouts) : [votiumError];
+    sections.push(
+      printSection("votium payout floor", [
+        {
+          label: `${Object.keys(votiumPaid?.payouts ?? {}).length} paid, ${votiumPaid?.belowFloor.length ?? 0} under the floor`,
+          ok: floorProblems.length === 0,
+          detail:
+            floorProblems.length === 0
+              ? "each decision matches the attributed USD, paid wei ≡ attribution"
+              : floorProblems.slice(0, 3).join("; "),
+        },
+      ])
+    );
+
     const capResults: CheckResult[] = [];
     if (fileExists(claimedPath)) {
       const claimedPerToken: Record<string, bigint> = {};
@@ -383,11 +476,35 @@ async function main() {
         ok: bad === 0,
         detail: bad === 0 ? "withdrawal ≡ totalRewardsPaid to the wei" : `${bad} tokens differ`,
       });
+      // The log is the builder's own account; the recomputed totals are what
+      // the merkle was just matched against.
+      const staged: Record<string, bigint> = {};
+      for (const [t, v] of Object.entries<any>(wd.tokens ?? {})) staged[lc(t)] = BigInt(v);
+      const recomputed = votiumPaid?.totalsPerToken ?? {};
+      const off = [...new Set([...Object.keys(staged), ...Object.keys(recomputed)])].filter(
+        (t) => (staged[t] ?? 0n) !== (recomputed[t] ?? 0n)
+      );
+      wdResults.push({
+        label: "vs recomputed raw payouts",
+        ok: votiumPaid !== null && off.length === 0,
+        detail:
+          votiumPaid === null
+            ? "raw payouts could not be recomputed"
+            : off.length === 0
+              ? "withdrawal ≡ recomputed totals to the wei"
+              : `${off.length} tokens differ`,
+      });
     } else {
+      // The builder stages no withdrawal when no wallet reaches the floor.
+      const nothingPaid =
+        Object.keys(votiumPaid?.totalsPerToken ?? {}).length === 0 &&
+        Object.keys(log.totalRewardsPaid ?? {}).length === 0;
       wdResults.push({
         label: "votium_thursday_withdrawal.json",
-        ok: false,
-        detail: "missing while a votium log exists — the funding leg is unstaged",
+        ok: nothingPaid,
+        detail: nothingPaid
+          ? "absent, and no wallet reaches the floor — nothing to withdraw"
+          : "missing while a votium log exists — the funding leg is unstaged",
       });
     }
     sections.push(printSection("thursday withdrawal", wdResults));
