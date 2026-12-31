@@ -14,13 +14,25 @@ import {
 const PLATFORM = "0x64D9B5AC386B70af9EDCD20A58cE9262D2EAC278";
 const OVERTIME = 600;
 
-// proposals: array of [startTime, endTime, epoch] tuples (index = proposal id)
+// proposals: array of [startTime, endTime, epoch] tuples (index = proposal id).
+// openedAt: opening time per proposal id, startTime by default. The mock chain
+// has one block per second, so a block number is also its timestamp.
 const makeProposalClient = (
   proposals: Array<[bigint, bigint, bigint]>,
-  gauges: Array<[string, bigint]> = []
+  gauges: Array<[string, bigint]> = [],
+  openedAt: Record<number, number> = {}
 ) => ({
-  readContract: async ({ functionName, args }: any) => {
-    if (functionName === "proposalCount") return BigInt(proposals.length);
+  getBlockNumber: async () => BigInt(Math.floor(Date.now() / 1000)),
+  getBlock: async ({ blockNumber }: any) => ({ timestamp: blockNumber }),
+  readContract: async ({ functionName, args, blockNumber }: any) => {
+    if (functionName === "proposalCount") {
+      if (blockNumber === undefined) return BigInt(proposals.length);
+      return BigInt(
+        proposals.filter(
+          ([start], id) => BigInt(openedAt[id] ?? start) <= blockNumber
+        ).length
+      );
+    }
     if (functionName === "proposals") return proposals[Number(args[0])];
     if (functionName === "getGaugeCount") return BigInt(gauges.length);
     throw new Error(`unexpected readContract: ${functionName}`);
@@ -147,6 +159,30 @@ describe("getOnChainProposal", () => {
         targetPeriod: periodStart,
       })
     ).rejects.toThrow("Stale on-chain proposal");
+  });
+
+  it("refuses a round opened less than 24 hours before its end, without falling back to the previous one", async () => {
+    const previousEnd = 1_000_000;
+    const end = previousEnd + 2 * WEEK;
+    setNow(end + OVERTIME + 1);
+    const openedAt = (time: number) =>
+      getOnChainProposal(
+        PLATFORM,
+        "cvx.eth",
+        makeProposalClient(
+          [
+            [BigInt(previousEnd - 5 * 86400), BigInt(previousEnd), 228n],
+            [BigInt(end - 5 * 86400), BigInt(end), 230n],
+          ],
+          [],
+          { 1: time }
+        )
+      );
+
+    expect((await openedAt(end - 86400)).id).toBe("1");
+    for (const time of [end - 86399, end - 3660, end - 1]) {
+      await expect(openedAt(time)).rejects.toThrow("opened less than 24 hours");
+    }
   });
 
   it("requireFinal=false returns the newest non-force-ended proposal (test escape hatch)", async () => {

@@ -30,6 +30,12 @@ const VLCVX_ABI = parseAbi([
 // the final state can only be read after that overtime.
 const EQUALIZER_OVERTIME = 600;
 
+// A round's end is fixed in advance, whenever it is actually opened. Require the
+// round to be open for at least one day: the shortest vote the platform itself
+// allows (MIN_PROPOSAL_DURATION). The same limit is enforced by an independent
+// check: change both together.
+const MIN_VOTING_WINDOW = 86400;
+
 // Public gateways shed oversized eth_calls under load ("evm timeout",
 // -32009 - see getContributingWeightsAtVote in onChainDelegation.ts), a
 // NONSTANDARD error code viem's transport does not retry. Keep every
@@ -53,6 +59,43 @@ const chunkedMulticall = async <T>(
 };
 
 /**
+ * Throws unless the proposal already existed MIN_VOTING_WINDOW before its end.
+ * Proposals are never removed from the contract, so its proposalCount at the
+ * last block before that time is enough. startTime needs no check: the contract
+ * requires endTime - startTime >= MIN_PROPOSAL_DURATION.
+ */
+const assertVotingWindow = async (
+  gaugeVotePlatformAddress: string,
+  proposalId: number,
+  endTime: number,
+  client: any
+): Promise<void> => {
+  const deadline = BigInt(endTime - MIN_VOTING_WINDOW);
+  let low = 0n;
+  let high: bigint = await client.getBlockNumber();
+  while (low < high) {
+    const middle = (low + high + 1n) / 2n;
+    const { timestamp } = await client.getBlock({ blockNumber: middle });
+    if (timestamp <= deadline) low = middle;
+    else high = middle - 1n;
+  }
+
+  const countAtDeadline: bigint = await client.readContract({
+    address: gaugeVotePlatformAddress,
+    abi: GAUGE_VOTE_PLATFORM_ABI,
+    functionName: "proposalCount",
+    blockNumber: low,
+  });
+  if (countAtDeadline <= BigInt(proposalId)) {
+    throw new Error(
+      `On-chain proposal ${proposalId} on GaugeVotePlatform ${gaugeVotePlatformAddress} ` +
+        `was opened less than ${MIN_VOTING_WINDOW / 3600} hours before its end (${endTime}): ` +
+        `voters had no real voting window, refusing to distribute it`
+    );
+  }
+};
+
+/**
  * Reads the FINALIZED proposal to distribute from a GaugeVotePlatform (Curve
  * or FXN) and maps it to the Proposal interface: choices = lowercase gauge
  * addresses, snapshot = vlCVX epoch number.
@@ -72,10 +115,11 @@ const chunkedMulticall = async <T>(
  * weekly periods — if the newest eligible proposal ended more than 2 weeks
  * before the period, it throws instead of silently serving a third week.
  *
- * Throws if no proposal exists, or none is eligible.
+ * Throws if no proposal exists, none is eligible, or the selected one was
+ * opened too late (see assertVotingWindow): no fallback to an older round.
  * With opts.requireFinal === false (TEST-ONLY fork escape hatch) the newest
- * non-force-ended proposal is returned regardless of finality and
- * targetPeriod is ignored.
+ * non-force-ended proposal is returned regardless of finality and voting
+ * window, and targetPeriod is ignored.
  */
 export const getOnChainProposal = async (
   gaugeVotePlatformAddress: string,
@@ -179,6 +223,15 @@ export const getOnChainProposal = async (
   }
 
   const [startTime, endTime, epoch] = proposalData as [bigint, bigint, bigint];
+
+  if (requireFinal) {
+    await assertVotingWindow(
+      gaugeVotePlatformAddress,
+      proposalId,
+      Number(endTime),
+      client
+    );
+  }
 
   const gaugeCount: bigint = await client.readContract({
     address: gaugeVotePlatformAddress,
