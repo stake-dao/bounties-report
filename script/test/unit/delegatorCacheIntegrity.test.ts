@@ -119,7 +119,7 @@ describe("delegator checkpoint integrity", () => {
       expect([from, to]).toEqual([30_000_001, 30_000_001]);
       return { result: topics["0"] === keccak256(encodePacked(["string"], ["SetDelegate(address,bytes32,address)"])) ? [{
         topics: [topics["0"], pad(USER), formatBytes32String("sdcrv.eth"), pad(DELEGATE)],
-        timeStamp: "100", blockNumber: "30000001",
+        timeStamp: "100", blockNumber: "30000001", logIndex: "0x",
       }] : [] };
     });
     await cache.fetchAllDelegators("1", [DELEGATE]);
