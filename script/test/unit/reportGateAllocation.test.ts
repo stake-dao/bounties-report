@@ -135,6 +135,7 @@ describe("Report allocation gates", () => {
     const native = "0x365accfca291e7d3914637abf1f7635db165bb09";
     const sell = "0x5de8ab7e27f6e7a1fff3e5b337584aa43961beef";
     const proof = {
+      protocol: "fxn", expected: {},
       nativeFunded: parseUnits("80", 18).toString(), sdDelivered: parseUnits("120", 18).toString(),
       transactions: [{ swaps: [{ sellToken: sell, amountOut: parseUnits("20", 18).toString() }] }],
     } as any;
@@ -170,6 +171,7 @@ describe("Report allocation gates", () => {
     const sd = "0xd1b5651e55d4ceed36251c61c50c889b36f6abb5";
     const sell = "0x5de8ab7e27f6e7a1fff3e5b337584aa43961beef";
     const proof = {
+      protocol: "curve", expected: { [sd]: parseUnits("10", 18).toString() },
       nativeFunded: parseUnits("80", 18).toString(), sdDelivered: parseUnits("130", 18).toString(), sdPulled: parseUnits("10", 18).toString(),
       transactions: [{ swaps: [{ sellToken: sell, amountOut: parseUnits("20", 18).toString() }] }],
     } as any;
@@ -200,6 +202,25 @@ describe("Report allocation gates", () => {
     // The pulled sd spread over the proceeds instead: budgets no longer match.
     report({ [native]: 104, [sell]: 26 });
     expect(runR4(PERIOD, ["curve"], proof).ok).toBe(false);
+    // 25 pulled for 10 claimed: the claim keeps 10 and the proceeds share the rest.
+    const above = { ...proof, sdPulled: parseUnits("25", 18).toString() };
+    report({ [native]: 96, [sell]: 24, [sd]: 10 });
+    expect(runR4(PERIOD, ["curve"], above).ok).toBe(true);
+    // 4 pulled for 10 claimed: the claim gets what was pulled.
+    expect(runR4(PERIOD, ["curve"], { ...proof, sdPulled: parseUnits("4", 18).toString() }).ok).toBe(false);
+  });
+
+  it("requires our own deliveries to be attributed and leaves other transfers out", async () => {
+    const own = await client.request();
+    const extra = (data: string) => ({ data, transactionHash: `0x${"e".repeat(64)}`, logIndex: "0xff" });
+    const check = (fromVault: unknown[], all: unknown[]) => checkSdAttribution(PERIOD, {
+      ...client, request: async ({ params }: any) => params[0].topics[1] ? fromVault : all,
+    } as any, ["curve"]);
+    expect((await check(own, [...own, extra("0x5")])).ok).toBe(true);
+    expect((await check([...own, extra("0x0")], [...own, extra("0x0")])).ok).toBe(true);
+    await expect(check([...own, extra("0x5")], [...own, extra("0x5")])).rejects.toThrow(/missing from attribution/);
+    // An attributed transfer still counts when another account delivered it.
+    expect((await check(own.slice(1), own)).ok).toBe(true);
   });
 
   it("lets a claim the completion carried over in full have no report row", async () => {

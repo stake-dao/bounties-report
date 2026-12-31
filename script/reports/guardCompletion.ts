@@ -155,6 +155,15 @@ export function provenEvents<T extends { transactionHash?: string }>(proof: Guar
   return events.filter((event) => proven.has((event.transactionHash || "").toLowerCase()));
 }
 
+// The sd-denominated claims receive at most what they claimed; the rest is
+// shared like converted proceeds.
+export function claimedSdPull(proof: GuardCompletion): bigint {
+  const sd = PROTOCOLS_TOKENS[proof.protocol].sdToken.toLowerCase();
+  const pulled = BigInt(proof.sdPulled ?? "0");
+  const claimed = BigInt(proof.expected[sd] ?? "0") + BigInt(proof.carryIn?.[sd] ?? "0");
+  return pulled < claimed ? pulled : claimed;
+}
+
 export function settledOutsideReport(proof: GuardCompletion, token: string, amount: string): boolean {
   return BigInt(proof.remaining[token] ?? "0") + BigInt(proof.purged?.[token] ?? "0") >= BigInt(amount);
 }

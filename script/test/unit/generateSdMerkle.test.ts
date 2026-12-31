@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { BigNumber } from "ethers";
 import { SD_CRV, SDCRV_SPACE, SDFXS_SPACE, WEEK } from "../../utils/constants";
 
-const mocks = vi.hoisted(() => ({ write: vi.fn() }));
+const mocks = vi.hoisted(() => ({ write: vi.fn(), previous: [] as unknown[], carried: 0 }));
 
 vi.mock("fs", async (original) => ({
   ...await original<object>(),
@@ -12,7 +12,7 @@ vi.mock("fs", async (original) => ({
 vi.mock("axios", () => ({
   default: {
     get: async (url: string) => ({
-      data: url.includes("delegationsAPRs") ? { "sdfxs.eth": 12 } : [],
+      data: url.includes("delegationsAPRs") ? { "sdfxs.eth": 12 } : url.endsWith("/merkle.json") ? mocks.previous : [],
     }),
   },
 }));
@@ -26,6 +26,7 @@ vi.mock("../../utils/utils", () => ({
   checkSpace: () => {},
   extractCSV: async (_period: number, space: string) =>
     space === "sdcrv.eth" ? { gauge: 73 } : undefined,
+  getAllAccountClaimedSinceLastFreeze: async () => ({ "0x00000000000000000000000000000000000000b2": true }),
   extractAllRawTokenCSVs: async () => [{
     space: "sdcrv.eth",
     token: "0x1111111111111111111111111111111111111111",
@@ -46,19 +47,23 @@ vi.mock("../../utils/merkle/createMultiMerkle", () => ({
       address: token ?? SD_CRV,
       chainId: 1,
       merkleContract: "0x03e34b085c52985f6a5d27243f20c84bddc01db4",
-      total: BigNumber.from(csv.gauge).mul(BigNumber.from(10).pow(18)),
+      total: BigNumber.from(csv.gauge + (token ? 0 : mocks.carried)).mul(BigNumber.from(10).pow(18)),
       root: "0x" + "11".repeat(32),
       merkle: {},
     },
   }),
 }));
 vi.mock("../../utils/getClients", () => ({
-  getClient: async () => ({ readContract: async () => "0x" + "00".repeat(32) }),
+  getClient: async () => ({
+    readContract: async ({ functionName }: { functionName: string }) =>
+      functionName === "balanceOf" ? 1000n * 10n ** 18n : "0x" + "00".repeat(32),
+  }),
 }));
 
 import { main } from "../../sdTkns/generateMerkle";
 
 afterEach(() => {
+  mocks.write.mockClear();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -80,4 +85,31 @@ it("generates sdToken and raw-token distributions while sdFXS Envio is unavailab
     [SDCRV_SPACE]: 7,
     [SDFXS_SPACE]: 12,
   });
+});
+
+it.each([
+  ["matches the reported rewards", 10, 0],
+  ["omits the unclaimed rewards of the previous list", 0, 10],
+])("measures the distribution surplus against the previous list when the new one %s", async (_name, carried, surplus) => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+  vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+  const amount = (value: number) => ({ amount: BigNumber.from(value).mul(BigNumber.from(10).pow(18)).toJSON() });
+  mocks.previous = [{
+    symbol: "sdCRV", address: SD_CRV, chainId: 1,
+    merkle: {
+      "0x00000000000000000000000000000000000000A1": amount(10),
+      "0x00000000000000000000000000000000000000B2": amount(5),
+    },
+  }];
+  mocks.carried = carried;
+  process.argv.push("--log");
+  try {
+    await main();
+  } finally {
+    process.argv.pop();
+  }
+
+  const log = mocks.write.mock.calls.find(([file]) => String(file).endsWith("log.json"))!;
+  expect(JSON.parse(log[1]).DistributionSurplus.sdCRV).toBe(surplus);
 });

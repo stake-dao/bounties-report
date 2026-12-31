@@ -13,7 +13,7 @@ import { getGaugesInfos, PROTOCOLS_TOKENS } from "../../utils/reportUtils";
 import { sendTelegramMessage } from "../../utils/telegramUtils";
 import { tokenService } from "../../utils/tokenService";
 import { checkSdAttribution } from "./reconstructSdMerkle";
-import { loadCompletion, settledOutsideReport, type GuardCompletion } from "../../reports/guardCompletion";
+import { claimedSdPull, loadCompletion, settledOutsideReport, type GuardCompletion } from "../../reports/guardCompletion";
 import type { SdTransferDestination } from "./reconstructSdMerkle";
 import { amountDifference, ATTRIBUTION_DUST_WEI, CSV_ROUNDING_WEI, reportAmount } from "./reportAmounts";
 import { verifySourceClaims } from "./reportSources";
@@ -551,10 +551,10 @@ export function runR4(
         }
       }
       const totalNative = [...proceeds.values()].reduce((sum, amount) => sum + amount, 0n);
-      // sd pulled from the votemarket recipient is delivered as is to the
-      // sd-denominated claims; only the rest is converted proceeds.
+      // Claimed sd pulled from the votemarket recipient is delivered as is to
+      // the sd-denominated claims; the rest is shared as converted proceeds.
       const sd = lc(PROTOCOLS_TOKENS[protocol].sdToken);
-      const pulled = BigInt(completion.sdPulled ?? "0");
+      const pulled = claimedSdPull(completion);
       const converted = BigInt(completion.sdDelivered) - pulled;
       for (const token of new Set([...proceeds.keys(), ...budgets.keys(), ...(pulled > 0n ? [sd] : [])])) {
         const expected = token === sd ? pulled : totalNative > 0n ? converted * (proceeds.get(token) ?? 0n) / totalNative : 0n;

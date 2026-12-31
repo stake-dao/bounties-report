@@ -623,50 +623,38 @@ async function compareMerkleTrees(
       continue;
     }
 
-    // Fetch the current contract balance.
-    let sdTknBalanceRaw: bigint;
-    try {
-      const publicClient = await getClient(chainId);
-      sdTknBalanceRaw = await publicClient.readContract({
-        address: merkle.address as `0x${string}`,
-        abi: [
-          {
-            name: "balanceOf",
-            type: "function",
-            stateMutability: "view",
-            inputs: [{ name: "account", type: "address" }],
-            outputs: [{ name: "", type: "uint256" }],
-          },
-        ],
-        functionName: "balanceOf",
-        args: [merkleContractAddress as `0x${string}`],
-      });
-    } catch (error) {
-      output += "\nError fetching contract balance information\n";
-      output += error instanceof Error ? error.message : String(error) + "\n";
-      continue;
-    }
-
-    // Convert raw bigint to ethers BigNumber.
-    const sdTknBalanceBn = ethers.BigNumber.from(sdTknBalanceRaw);
-    // Get cumulative total (Merkle snapshot) as ethers BigNumber.
-    const newTotalBN = ethers.BigNumber.from(convertToProperHex(merkle.total));
-
-    // Compute pending allocation = (Cumulative Total – Contract Balance)
-    const pendingAllocationBN = newTotalBN.sub(sdTknBalanceBn);
-    const pendingAllocation = parseFloat(
-      ethers.utils.formatUnits(pendingAllocationBN, 18)
+    // Get claim status for each user.
+    const networkName = chainId === mainnet.id ? "ethereum" : "bsc";
+    const usersClaimedAddress = await getAllAccountClaimedSinceLastFreeze(
+      NETWORK_TO_MERKLE[networkName],
+      merkle.address,
+      chainId === mainnet.id ? "1" : "56"
     );
-    // Compute Distribution Surplus = max(Weekly Reported Reward - Pending Allocation, 0)
+
+    // Unclaimed rewards of the previous list, carried over into the new one.
+    const carriedOverBN = Object.entries<any>(prevMerkle.merkle).reduce(
+      (sum, [address, claim]) =>
+        usersClaimedAddress[address.toLowerCase()] ? sum : sum.add(claim.amount),
+      BigNumber.from(0)
+    );
+
+    // Compute new allocation = (Cumulative Total - Carried Over)
+    const newAllocation = parseFloat(
+      ethers.utils.formatUnits(
+        BigNumber.from(convertToProperHex(merkle.total)).sub(carriedOverBN),
+        18
+      )
+    );
+    // Compute Distribution Surplus = max(Weekly Reported Reward - New Allocation, 0)
     const distributionSurplus =
       weeklyReportedReward > 0
-        ? Math.max(weeklyReportedReward - pendingAllocation, 0)
+        ? Math.max(weeklyReportedReward - newAllocation, 0)
         : 0;
 
     output += "\nDistribution Changes:\n";
     output += `Weekly Reported Reward: ${weeklyReportedReward.toFixed(2)} ${merkle.symbol
       }\n`;
-    output += `Pending Allocation (Cumulative Total - Contract Balance): ${pendingAllocation.toFixed(
+    output += `New Allocation (Cumulative Total - Carried Over): ${newAllocation.toFixed(
       2
     )} ${merkle.symbol}\n`;
     output += `Distribution Surplus: ${distributionSurplus.toFixed(2)} ${merkle.symbol
@@ -698,14 +686,6 @@ async function compareMerkleTrees(
       );
       return { address, newAmount, prevAmount };
     });
-
-    // Get claim status for each user.
-    const networkName = chainId === mainnet.id ? "ethereum" : "bsc";
-    const usersClaimedAddress = await getAllAccountClaimedSinceLastFreeze(
-      NETWORK_TO_MERKLE[networkName],
-      merkle.address,
-      chainId === mainnet.id ? "1" : "56"
-    );
 
     // Compute each holder's shares.
     const holders = holderData
