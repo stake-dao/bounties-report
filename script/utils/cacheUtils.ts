@@ -294,7 +294,20 @@ async function fetchLogs(
   if (!Array.isArray(setDelegateLogs?.result) || !Array.isArray(clearDelegateLogs?.result)) {
     throw new Error("Invalid delegation logs response");
   }
-  const results = [...setDelegateLogs.result, ...clearDelegateLogs.result];
+  // Chain order, so that the last row kept for a wallet is its last event.
+  // The explorer writes position 0 as "0x".
+  const position = (log: any) => {
+    const located =
+      typeof log.blockNumber === "string" && log.blockNumber !== "" &&
+      typeof log.logIndex === "string" && /^0x[0-9a-f]*$/i.test(log.logIndex);
+    const at = located ? [Number(log.blockNumber), Number(log.logIndex === "0x" ? 0 : log.logIndex)] : [];
+    if (!located || !at.every(Number.isSafeInteger)) throw new Error("Delegation log without a block position");
+    return at;
+  };
+  const results = [...setDelegateLogs.result, ...clearDelegateLogs.result]
+    .map(log => ({ log, at: position(log) }))
+    .sort((a, b) => a.at[0] - b.at[0] || a.at[1] - b.at[1])
+    .map(({ log }) => log);
   console.log(`  Chunk ${startBlock}-${endBlock}: ${results.length} logs found`);
   return results;
 }
