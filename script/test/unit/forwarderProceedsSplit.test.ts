@@ -37,6 +37,26 @@ describe("Tuesday market sanity gate", () => {
     expect(fetch).toHaveBeenCalledWith(`https://coins.llama.fi/prices/historical/${cutoff - 900}/ethereum:${CRV}?searchWidth=4h`, expect.anything());
   });
 
+  it("keeps the valid observations when other Tuesday prices are missing or late", async () => {
+    vi.spyOn(Date, "now").mockReturnValue(cutoff * 1000);
+    vi.stubGlobal("fetch", async () => Response.json({ coins: {
+      [`ethereum:${CRV}`]: { price: 2, timestamp: cutoff + 1 },
+      [`ethereum:${USDC}`]: { price: 1, timestamp: cutoff },
+    } }));
+    await expect(delegatorPrices([CRV, USG, USDC], week)).resolves.toEqual({
+      asOf: cutoff - 900, prices: { [USDC]: 1 }, observations: { [USDC]: cutoff },
+    });
+  });
+
+  it.each([undefined, cutoff - 14401, cutoff + 1])("requires a known stablecoin price even with a valid CRV price (USDC timestamp %s)", async timestamp => {
+    vi.spyOn(Date, "now").mockReturnValue(cutoff * 1000);
+    vi.stubGlobal("fetch", async () => Response.json({ coins: {
+      [`ethereum:${CRV}`]: { price: 2, timestamp: cutoff },
+      [`ethereum:${USDC}`]: timestamp === undefined ? undefined : { price: 1, timestamp },
+    } }));
+    await expect(delegatorPrices([CRV, USDC], week)).rejects.toThrow(USDC);
+  });
+
   it.each([undefined, cutoff - 14401, cutoff + 1])("stops without a live fallback for timestamp %s", async timestamp => {
     vi.spyOn(Date, "now").mockReturnValue(cutoff * 1000);
     const fetch = vi.fn(async () => Response.json({ coins: { [`ethereum:${CRV}`]: { price: 1, timestamp } } }));

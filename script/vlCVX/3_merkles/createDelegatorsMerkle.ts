@@ -320,6 +320,11 @@ async function processForwarders() {
 			pricesUsd: priceUsdByToken,
 			crossPricesUsd,
 		});
+		for (const token of tokenList) {
+			if (priceUsdByToken[token] === undefined) {
+				sanity.warnings.push(`${token}: no DefiLlama observation within Tuesday 04:00–08:00 UTC; market check skipped for this token`);
+			}
+		}
 		for (const warning of sanity.warnings) {
 			console.warn(`⚠️ price sanity: ${warning}`);
 		}

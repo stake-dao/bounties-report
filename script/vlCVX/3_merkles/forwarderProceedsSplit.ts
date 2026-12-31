@@ -1,5 +1,6 @@
 import { getAddress, keccak256, parseAbi, parseEventLogs, stringToHex, zeroAddress, type PublicClient, type TransactionReceipt } from "viem";
 import { ALL_MIGHT_V2, CRVUSD, SCRVUSD, SWAP_EXECUTOR, VLCVX_DELEGATORS_MERKLE, VLCVX_RECIPIENT, VOTIUM_FORWARDER } from "../../utils/constants";
+import { KNOWN_STABLE_TOKENS } from "../../utils/priceSanity";
 import type { ScrvUsdTransfer } from "../votiumSplit";
 
 const events = parseAbi([
@@ -91,17 +92,23 @@ export async function delegatorPrices(tokens: string[], period: number) {
 	});
 	if (!response.ok) throw new Error(`Delegator price history unavailable: HTTP ${response.status}`);
 	const { coins } = await response.json() as { coins?: Record<string, { price: number; timestamp: number }> };
+	if (!coins || typeof coins !== "object" || Array.isArray(coins)) throw new Error("Invalid DefiLlama price response");
 	const prices: Record<string, number> = {}, observations: Record<string, number> = {};
 	for (const [i, token] of tokens.entries()) {
-		const quote = coins?.[keys[i]];
-		if (!quote || !Number.isSafeInteger(quote.timestamp) || quote.timestamp < cutoff - 14400 ||
-			quote.timestamp > cutoff || !Number.isFinite(quote.price) || quote.price >= 1e21 ||
+		const quote = coins[keys[i]];
+		if (quote === undefined) continue;
+		if (!quote || !Number.isSafeInteger(quote.timestamp) || quote.timestamp <= 0 ||
+			!Number.isFinite(quote.price) || quote.price >= 1e21 ||
 			usdToPico(quote.price, token) <= 0n) {
 			throw new Error(`Missing or invalid historical delegator price for ${token}`);
 		}
+		if (quote.timestamp < cutoff - 14400 || quote.timestamp > cutoff) continue;
 		prices[token] = quote.price;
 		observations[token] = quote.timestamp;
 	}
+	if (!Object.keys(prices).length) throw new Error("Missing or invalid historical delegator prices for all sold tokens");
+	const missingStable = tokens.find(token => prices[token] === undefined && KNOWN_STABLE_TOKENS.has(token.toLowerCase()));
+	if (missingStable) throw new Error(`Missing Tuesday price for stablecoin ${missingStable}; cannot check its peg`);
 	return { asOf, prices, observations };
 }
 
