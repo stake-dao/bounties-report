@@ -57,7 +57,9 @@ Votium's two halves. The breakdown lists it by transaction under `unattributed`.
 
 The separate market check still requests Tuesday 07:45 UTC DefiLlama history
 (04:00–08:00 UTC observations), checks stablecoin pegs and compares GeckoTerminal.
-It can stop generation. A revised quote cannot move money between wallets.
+The breakdown records a warning for each missing or out-of-window observation.
+No usable prices, an invalid quote or a DefiLlama outage still stops generation.
+A revised quote cannot move money between wallets.
 
 ## Votium forwarders money flow
 
@@ -75,8 +77,9 @@ every INDIVIDUALLY routed leg (pooled legs never appear in it) and writes:
   The evidence is written first, in the same period's `votium/` directory.
   The producer queries DefiLlama's historical series at 09:45 UTC on the Wednesday
   before the distribution. It accepts observations from 06:00 through 10:00 UTC
-  that day. Delayed runs use the same reference. It saves the timestamp and price of each
-  returned observation. Missing or invalid quotes stop generation; live prices
+  that day. Only for missing or out-of-window observations, it searches again at
+  08:00 UTC ± 2 hours. Delayed runs use the same references. It saves the timestamp
+  and price of each accepted observation. Unresolved or invalid quotes stop generation; live prices
   cannot substitute for them. Past periods are not backfilled.
 
 `3_merkles/createCombinedMerkle.ts` pays those legs as RAW TOKEN leaves in
