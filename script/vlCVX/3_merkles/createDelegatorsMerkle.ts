@@ -34,6 +34,7 @@ import {
 	proceedsWeights,
 	readProceeds,
 	unsoldTokens,
+	unsoldVotium,
 } from "./forwarderProceedsSplit";
 import {
 	assertCarryoverMatchesChain,
@@ -41,6 +42,7 @@ import {
 	classifyVotiumDeposits,
 	isVotiumSwapReceipt,
 	findUnconsumedCarryovers,
+	pooledVotiumAmounts,
 	pooledVotiumRemainder,
 	isVotiumSplitActive,
 	planVotiumPot,
@@ -49,6 +51,7 @@ import {
 	type VotiumClassification,
 } from "../votiumSplit";
 import { splitAmountByWeights } from "../2_repartition/delegators";
+import { delegatorCredits } from "../../verify/invariants/restatements";
 import {
 	fetchGeckoTerminalPrices,
 	validatePriceVector,
@@ -200,14 +203,15 @@ async function processForwarders() {
 
 	const splitActive = isVotiumSplitActive(currentPeriodTimestamp);
 	const batches: ReturnType<typeof readProceeds>[] = [];
+	const votiumBatches: typeof batches = [];
 	const classification = await classifyVotiumDeposits(async (txHash) => {
 		const receipt = await getReceipt(txHash);
 		const transfer = scrvUsdTransfer.transfers.find(t => t.txHash.toLowerCase() === txHash);
 		if (!transfer) throw new Error(`Missing sCRVUSD transfer ${txHash}`);
 		const fromVotium = isVotiumSwapReceipt(receipt.logs);
 		const batch = readProceeds(receipt, transfer, fromVotium);
-		if (!fromVotium) batches.push(batch);
-		else if (!splitActive) throw new Error("Votium deposit without an active split");
+		if (fromVotium && !splitActive) throw new Error("Votium deposit without an active split");
+		(fromVotium ? votiumBatches : batches).push(batch);
 		return receipt;
 	}, scrvUsdTransfer.transfers);
 
@@ -239,6 +243,13 @@ async function processForwarders() {
 		);
 	}
 
+	const votiumUnsold = votiumPlan.isRoundWeekA
+		? await unsoldVotium(publicClient, BigInt(currentBlock), pooledVotiumAmounts(currentPeriodTimestamp) ?? {}, votiumBatches)
+		: {};
+	for (const [token, amount] of Object.entries(votiumUnsold)) {
+		console.warn(`⚠️ Votium ${token}: ${amount} base units stay unsold in the vault, outside this split`);
+	}
+
 	// Subtract a small buffer to avoid minor rounding issues
 	const availableForDistribution =
 		totalScrvUsd -
@@ -250,6 +261,10 @@ async function processForwarders() {
 			`No distributable sCRVUSD remains after the rounding buffer: ${availableForDistribution}`,
 		);
 	}
+
+	// Credits registered for this period, added after the split. Never part of the weekly pot.
+	const credits = delegatorCredits(currentPeriodTimestamp);
+	const creditTotal = Object.values(credits).reduce((sum, amount) => sum + amount, 0n);
 
 	// Merge the two distributions (sum token amounts if same address)
 	const combined: {
@@ -337,6 +352,7 @@ async function processForwarders() {
 				weight: string;
 				total: string;
 				sources: { curve: string; fxn: string };
+				credit?: string;
 			}
 		> = {};
 		const delegatorDistribution: {
@@ -354,6 +370,13 @@ async function processForwarders() {
 					fxn: sources[wallet].fxn.toString(),
 				},
 			};
+		}
+		for (const [addr, credit] of Object.entries(credits)) {
+			const row = (perWalletBreakdown[addr] ??= { weight: "0", total: "0", sources: { curve: "0", fxn: "0" } });
+			const total = BigInt(row.total) + credit;
+			row.total = total.toString();
+			row.credit = credit.toString();
+			delegatorDistribution[addr] = { tokens: { [SCRVUSD]: total } };
 		}
 		mergeDistributions(delegatorDistribution, combined);
 
@@ -373,6 +396,7 @@ async function processForwarders() {
 					period: currentPeriodTimestamp,
 					mode: "realized-votemarket-proceeds",
 					availableForDistribution: availableForDistribution.toString(),
+					credits: creditTotal.toString(),
 					weightDenominator: denominator.toString(),
 					proceeds: Object.fromEntries(Object.entries(proceeds).map(([token, sale]) =>
 						[token, { sold: sale.sold.toString(), shares: sale.shares.toString() }])),
@@ -392,6 +416,7 @@ async function processForwarders() {
 						carriedIn: votiumPlan.carriedIn.toString(),
 						carriedInFrom: votiumPlan.carriedInFrom,
 						votiumTxs: votiumPlan.votiumTxs,
+						unsold: Object.fromEntries(Object.entries(votiumUnsold).map(([token, amount]) => [token, amount.toString()])),
 					},
 					pricesUsd: priceUsdByToken,
 					priceProvenance: {
@@ -454,7 +479,7 @@ async function processForwarders() {
 	// Integrity check: the cumulative delta across the new merkle vs the
 	// previous one must equal what this period is entitled to distribute —
 	// what arrived on-chain, less the half held back for the next period, plus
-	// any half carried in. Checked in BOTH directions: too much still means a
+	// any half carried in and any registered credit. Checked in BOTH directions: too much still means a
 	// stale `previousMerkleData` re-accumulated (the classic 2x), too little
 	// means the pot was under-distributed, which under the carryover scheme
 	// would silently strand money instead of paying it late.
@@ -469,10 +494,10 @@ async function processForwarders() {
 	const newCumulative = sumScrvUsd(newMerkleData);
 	const prevCumulative = sumScrvUsd(previousMerkleData);
 	const delta = newCumulative - prevCumulative;
-	if (delta !== availableForDistribution) {
+	if (delta !== availableForDistribution + creditTotal) {
 		throw new Error(
 			`Delegators merkle integrity check failed: cumulative delta ${delta} ` +
-				`does not match the distributable pot ${availableForDistribution} ` +
+				`does not match the distributable pot ${availableForDistribution} plus credits ${creditTotal} ` +
 				`(received ${totalScrvUsd}, withheld ${votiumPlan.withheld}, ` +
 				`carried in ${votiumPlan.carriedIn}). Likely causes: stale ` +
 				"previousMerkleData reinjection (re-run after publish), or a pot " +

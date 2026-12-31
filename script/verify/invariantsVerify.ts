@@ -43,6 +43,7 @@ import {
   applyRestatementCredits,
   clearJustifiedRemovals,
   loadRestatements,
+  RESTATEMENTS_FILE,
 } from "./invariants/restatements";
 import {
   ArtifactSpec,
@@ -103,9 +104,7 @@ async function main() {
   // Epoch-scoped restatement credits (repo-reviewed, root-pinned): amounts a
   // committed restatement moved between accounts THIS epoch, credited out of
   // the cross-tree deltas so moved principal is not read as a new payment.
-  const restatements = loadRestatements(
-    path.join("script", "verify", "invariants", "restatements.vlcvx.json")
-  );
+  const restatements = loadRestatements(RESTATEMENTS_FILE);
 
   // Per-spec deltas kept for the cross-merkle exclusivity check on mainnet.
   const mainnetDeltas: Partial<Record<"voters" | "delegators", PairMap>> = {};

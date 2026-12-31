@@ -23,6 +23,7 @@ import { mainnet } from "../../utils/chains";
 import { getPrimaryRpcUrl } from "../../utils/rpcConfig";
 import { findPreviousMerkle } from "../../utils/merkle/findPreviousMerkle";
 import { WEEK } from "../../utils/constants";
+import { delegatorCredits } from "../../verify/invariants/restatements";
 import {
   assertCarryoverMatchesChain,
   carryoverPath,
@@ -192,7 +193,9 @@ function buildClaimMap(m: any): Record<string, bigint> {
     breakdown.received !== undefined ? BigInt(breakdown.received) : onchainTotal;
   const receivedMatchesChain = recordedReceived === onchainTotal;
   const potArithmeticOk = recordedAvailable === expectedDistributed;
-  const potDrift = delta - recordedAvailable;
+  // Read from the reviewed registry, not from the breakdown the merkle wrote.
+  const credits = Object.values(delegatorCredits(periodTs)).reduce((sum, amount) => sum + amount, 0n);
+  const potDrift = delta - recordedAvailable - credits;
   const potOk = potDrift >= -tolerance && potDrift <= tolerance;
 
   // Re-derive the Votium adjustments from their own sources — chain receipts,
@@ -287,6 +290,7 @@ function buildClaimMap(m: any): Record<string, bigint> {
     (Number(delta) / 1e18).toFixed(6)
   );
   console.log("Pot recorded by the merkle:      ", recordedAvailable.toString());
+  if (credits > 0n) console.log("Registered credits on top:       ", credits.toString());
   console.log("Drift vs recorded pot:", potDrift.toString(), "wei");
   console.log("Merkle pays its own pot (±1e15):", potOk ? "✅" : "❌");
   if (hasRecordedWindow) {
@@ -431,7 +435,7 @@ function buildClaimMap(m: any): Record<string, bigint> {
   if (!potOk) {
     failures.push(
       `weekly delta ${delta} does not match the pot the merkle recorded ` +
-        `${recordedAvailable} (drift ${potDrift} wei)`
+        `${recordedAvailable} plus registered credits ${credits} (drift ${potDrift} wei)`
     );
   }
   if (hasRecordedWindow && !receivedMatchesChain) {

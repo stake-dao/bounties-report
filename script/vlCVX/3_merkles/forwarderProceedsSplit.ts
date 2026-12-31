@@ -105,8 +105,8 @@ export async function delegatorPrices(tokens: string[], period: number) {
 	return { asOf, prices, observations };
 }
 
-// A token without a sale brought nothing into the pot. Leave it out when we never sold it or when it is dust at our
-// last sale price. Anything else is a sale that failed, and stays unmatched in proceedsWeights.
+// A token without a sale brought nothing into the pot. What sellable() keeps is a sale that failed, and stays
+// unmatched in proceedsWeights.
 export async function unsoldTokens(client: Pick<PublicClient, "getLogs">, block: bigint,
 	curve: Entitlements, fxn: Entitlements, batches: Proceeds[]) {
 	const unsold: Record<string, bigint> = {};
@@ -115,8 +115,27 @@ export async function unsoldTokens(client: Pick<PublicClient, "getLogs">, block:
 			if (amount && !batches.some(batch => batch[token])) unsold[token] = (unsold[token] ?? 0n) + amount;
 		}
 	}
+	const failed = await sellable(client, block, unsold);
+	return Object.fromEntries(Object.entries(unsold).filter(([token]) => !failed.has(token)));
+}
+
+// The pooled Votium of a round is sold before the split, so that its proceeds are part of the pot.
+export async function unsoldVotium(client: Pick<PublicClient, "getLogs">, block: bigint,
+	pooled: Record<string, bigint>, batches: Proceeds[]) {
+	const unsold: Record<string, bigint> = {};
+	for (const [token, amount] of Object.entries(pooled)) {
+		const left = amount - batches.reduce((sum, batch) => sum + (batch[token]?.sold ?? 0n), 0n);
+		if (left > 0n) unsold[token] = left;
+	}
+	const [missing] = await sellable(client, block, unsold);
+	if (missing) throw new Error(`Votium sale incomplete: ${unsold[missing]} base units of ${missing} are not sold yet`);
+	return unsold;
+}
+
+// The tokens we do sell, for at least MIN_SALE at our last sale price.
+async function sellable(client: Pick<PublicClient, "getLogs">, block: bigint, unsold: Record<string, bigint>) {
 	const sellToken = Object.keys(unsold) as `0x${string}`[];
-	if (!sellToken.length) return unsold;
+	if (!sellToken.length) return new Set<string>();
 	const last: Record<string, { sold: bigint; received: bigint }> = { [CRVUSD.toLowerCase()]: { sold: 1n, received: 1n } };
 	for (let fromBlock = SWAP_EXECUTOR_DEPLOYED; fromBlock <= block; fromBlock += 10_000n) {
 		const toBlock = fromBlock + 9_999n < block ? fromBlock + 9_999n : block;
@@ -124,11 +143,10 @@ export async function unsoldTokens(client: Pick<PublicClient, "getLogs">, block:
 			if (args.buyToken === CRVUSD) last[args.sellToken.toLowerCase()] = { sold: args.amountIn, received: args.measuredOut };
 		}
 	}
-	for (const [token, amount] of Object.entries(unsold)) {
+	return new Set(Object.keys(unsold).filter(token => {
 		const sale = last[token];
-		if (sale && amount * sale.received >= MIN_SALE * sale.sold) delete unsold[token];
-	}
-	return unsold;
+		return sale && unsold[token] * sale.received >= MIN_SALE * sale.sold;
+	}));
 }
 
 export function proceedsWeights(curve: Entitlements, fxn: Entitlements, batches: Proceeds[], unsold: Record<string, bigint> = {}) {

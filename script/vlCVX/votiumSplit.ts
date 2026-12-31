@@ -300,6 +300,18 @@ export function pooledVotiumRemainder(
 	period: number,
 	roots: { reportsRoot?: string; weeklyBountiesRoot?: string } = {},
 ): PooledVotiumRemainder {
+	const pooled = pooledVotiumAmounts(period, roots);
+	return {
+		claimDataPresent: pooled !== null,
+		hasRemainder: Object.keys(pooled ?? {}).length > 0,
+	};
+}
+
+/** Votium claimed this period beyond the Thursday reserve, per lowercase token. `null` without claim data. */
+export function pooledVotiumAmounts(
+	period: number,
+	roots: { reportsRoot?: string; weeklyBountiesRoot?: string } = {},
+): Record<string, bigint> | null {
 	const reportsRoot = roots.reportsRoot ?? REPORTS_ROOT;
 	const weeklyBountiesRoot = roots.weeklyBountiesRoot ?? WEEKLY_BOUNTIES_ROOT;
 
@@ -310,7 +322,7 @@ export function pooledVotiumRemainder(
 		"claimed_bounties_convex.json",
 	);
 	if (!fs.existsSync(claimsFile)) {
-		return { claimDataPresent: false, hasRemainder: false };
+		return null;
 	}
 
 	const claimed = sumClaimedAmounts(
@@ -337,12 +349,11 @@ export function pooledVotiumRemainder(
 		}
 	}
 
-	return {
-		claimDataPresent: true,
-		hasRemainder: Object.entries(claimed).some(
-			([token, amount]) => amount > (reserved[token] ?? 0n),
-		),
-	};
+	return Object.fromEntries(
+		Object.entries(claimed)
+			.map(([token, amount]) => [token, amount - (reserved[token] ?? 0n)] as const)
+			.filter(([, amount]) => amount > 0n),
+	);
 }
 
 /**
