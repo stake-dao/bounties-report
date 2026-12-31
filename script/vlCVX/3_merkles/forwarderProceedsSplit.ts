@@ -1,5 +1,6 @@
 import { getAddress, keccak256, parseAbi, parseEventLogs, stringToHex, zeroAddress, type PublicClient, type TransactionReceipt } from "viem";
 import { ALL_MIGHT_V2, CRVUSD, SCRVUSD, SWAP_EXECUTOR, VLCVX_DELEGATORS_MERKLE, VLCVX_RECIPIENT, VOTIUM_FORWARDER } from "../../utils/constants";
+import { KNOWN_STABLE_TOKENS } from "../../utils/priceSanity";
 import type { ScrvUsdTransfer } from "../votiumSplit";
 
 const events = parseAbi([
@@ -106,6 +107,8 @@ export async function delegatorPrices(tokens: string[], period: number) {
 		observations[token] = quote.timestamp;
 	}
 	if (!Object.keys(prices).length) throw new Error("Missing or invalid historical delegator prices for all sold tokens");
+	const missingStable = tokens.find(token => prices[token] === undefined && KNOWN_STABLE_TOKENS.has(token.toLowerCase()));
+	if (missingStable) throw new Error(`Missing Tuesday price for stablecoin ${missingStable}; cannot check its peg`);
 	return { asOf, prices, observations };
 }
 

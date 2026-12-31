@@ -48,6 +48,15 @@ describe("Tuesday market sanity gate", () => {
     });
   });
 
+  it.each([undefined, cutoff - 14401, cutoff + 1])("requires a known stablecoin price even with a valid CRV price (USDC timestamp %s)", async timestamp => {
+    vi.spyOn(Date, "now").mockReturnValue(cutoff * 1000);
+    vi.stubGlobal("fetch", async () => Response.json({ coins: {
+      [`ethereum:${CRV}`]: { price: 2, timestamp: cutoff },
+      [`ethereum:${USDC}`]: timestamp === undefined ? undefined : { price: 1, timestamp },
+    } }));
+    await expect(delegatorPrices([CRV, USDC], week)).rejects.toThrow(USDC);
+  });
+
   it.each([undefined, cutoff - 14401, cutoff + 1])("stops without a live fallback for timestamp %s", async timestamp => {
     vi.spyOn(Date, "now").mockReturnValue(cutoff * 1000);
     const fetch = vi.fn(async () => Response.json({ coins: { [`ethereum:${CRV}`]: { price: 1, timestamp } } }));

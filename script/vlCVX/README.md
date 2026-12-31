@@ -57,7 +57,8 @@ Votium's two halves. The breakdown lists it by transaction under `unattributed`.
 
 The separate market check still requests Tuesday 07:45 UTC DefiLlama history
 (04:00–08:00 UTC observations), checks stablecoin pegs and compares GeckoTerminal.
-The breakdown records a warning for each missing or out-of-window observation.
+A missing or out-of-window observation stops generation for a known stablecoin
+(`KNOWN_STABLE_TOKENS`). For other tokens the breakdown records a warning instead.
 No usable prices, an invalid quote or a DefiLlama outage still stops generation.
 A revised quote cannot move money between wallets.
 
