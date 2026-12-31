@@ -24,7 +24,7 @@ import { distributionVerifier } from "../../utils/merkle/distributionVerifier";
 import { createCombineDistribution } from "../../utils/merkle/merkle";
 import { findPreviousMerkle } from "../../utils/merkle/findPreviousMerkle";
 import { generateMerkleTree } from "../../shared/merkle/generateMerkleTree";
-import { getSCRVUsdTransfer } from "../utils";
+import { getDelegatorDeposits, getSCRVUsdTransfer } from "../utils";
 import {
 	hasPerDelegateAttribution,
 	getExactGroupAmounts,
@@ -180,10 +180,14 @@ async function processForwarders() {
 		currentPeriodTimestamp,
 	);
 
-	// Query the sCRVUSD transfer data within the specified block range
-	const scrvUsdTransfer = await getSCRVUsdTransfer(minBlock, currentBlock);
+	const scrvUsdTransfer = await getDelegatorDeposits(minBlock, currentBlock);
 	const totalScrvUsd = scrvUsdTransfer.amount;
 	console.log("Total sCRVUSD received:", totalScrvUsd.toString());
+	const unattributed = (await getSCRVUsdTransfer(minBlock, currentBlock)).transfers
+		.filter(t => !scrvUsdTransfer.txHashes.includes(t.txHash));
+	for (const { txHash, amount } of unattributed) {
+		console.warn(`⚠️ ${amount} wei of sCRVUSD received in ${txHash} is not one of our deposits: it stays in the distributor, outside this split`);
+	}
 
 	// Which of it came from the Votium swap, and what the two-week split makes
 	// of that. Everything here is derived from chain state and this period's
@@ -194,7 +198,7 @@ async function processForwarders() {
 		fromBlock: number,
 		toBlock: number,
 	): Promise<VotiumClassification> => {
-		const { transfers } = await getSCRVUsdTransfer(fromBlock, toBlock);
+		const { transfers } = await getDelegatorDeposits(fromBlock, toBlock);
 		return classifyVotiumDeposits(getReceipt, transfers);
 	};
 
@@ -383,6 +387,7 @@ async function processForwarders() {
 					fromBlock: minBlock,
 					toBlock: currentBlock,
 					received: totalScrvUsd.toString(),
+					unattributed: Object.fromEntries(unattributed.map(({ txHash, amount }) => [txHash, amount.toString()])),
 					votium: {
 						splitActive,
 						isRoundWeekA: votiumPlan.isRoundWeekA,

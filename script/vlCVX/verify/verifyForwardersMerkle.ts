@@ -17,7 +17,7 @@ import path from "node:path";
 import * as dotenv from "dotenv";
 dotenv.config();
 import { createPublicClient, http } from "viem";
-import { getSCRVUsdTransfer } from "../utils";
+import { getDelegatorDeposits } from "../utils";
 import { getClosestBlockTimestamp } from "../../utils/chainUtils";
 import { mainnet } from "../../utils/chains";
 import { getPrimaryRpcUrl } from "../../utils/rpcConfig";
@@ -153,9 +153,9 @@ function buildClaimMap(m: any): Record<string, bigint> {
       : Number(await publicClient.getBlockNumber());
   console.log(`Block range: ${minBlock} → ${currentBlock}`);
 
-  const t = await getSCRVUsdTransfer(minBlock, currentBlock);
+  const t = await getDelegatorDeposits(minBlock, currentBlock);
   console.log(
-    "On-chain sCRVUSD received this week:",
+    "On-chain sCRVUSD deposited this week:",
     (Number(t.amount) / 1e18).toFixed(6)
   );
   console.log("Tx hashes:", t.txHashes.length);
@@ -238,7 +238,7 @@ function buildClaimMap(m: any): Record<string, bigint> {
         carryPeriod
       );
       await assertCarryoverMatchesChain(carry, async (fromBlock, toBlock) => {
-        const range = await getSCRVUsdTransfer(fromBlock, toBlock);
+        const range = await getDelegatorDeposits(fromBlock, toBlock);
         return classifyVotiumDeposits(
           (txHash) =>
             publicClient.getTransactionReceipt({

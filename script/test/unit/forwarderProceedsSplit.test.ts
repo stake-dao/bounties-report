@@ -9,6 +9,7 @@ import {
   usdToPico,
 } from "../../vlCVX/3_merkles/forwarderProceedsSplit";
 import { splitAmountByWeights } from "../../vlCVX/2_repartition/delegators";
+import { getDelegatorDeposits } from "../../vlCVX/utils";
 
 const CRV = "0xd533a949740bb3306d119cc777fa900ba034cd52";
 const USG = "0xb1c2db5d6ca03fce73dbd304d320bf76c55ae1b1";
@@ -58,6 +59,29 @@ describe("usdToPico", () => {
   it("rejects invalid prices", () => {
     expect(() => usdToPico(-1, "t")).toThrow("invalid USD price");
     expect(() => usdToPico(Number.NaN, "t")).toThrow("invalid USD price");
+  });
+});
+
+describe("sCRVUSD received by the delegators distributor", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("counts the shares of our own deposits only", async () => {
+    const word = (n: bigint) => toHex(n, { size: 32 });
+    const deposit = (sender: string, n: number, assets: bigint, shares: bigint) => ({
+      topics: [getEventSelector("Deposit(address,address,uint256,uint256)"), pad(sender as Hex), pad(VLCVX_DELEGATORS_MERKLE as Hex)],
+      data: concatHex([word(assets), word(shares)]), blockNumber: toHex(n), transactionHash: toHex(n, { size: 32 }) });
+    const transfer = { topics: [getEventSelector("Transfer(address,address,uint256)"), pad(A), pad(VLCVX_DELEGATORS_MERKLE as Hex)],
+      data: word(5n), blockNumber: toHex(4), transactionHash: toHex(4, { size: 32 }) };
+    const logs = [deposit(ALL_MIGHT_V2, 1, 10n, 9n), deposit(ALL_MIGHT_V2, 1, 4n, 3n), deposit(ALL_MIGHT_V2, 2, 8n, 7n), deposit(A, 3, 2n, 1n), transfer];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      const query = new URL(url).searchParams;
+      const result = logs.filter(log => log.topics.every((topic, i) =>
+        !query.has(`topic${i}`) || query.get(`topic${i}`) === topic.toLowerCase()));
+      return Response.json({ status: "1", message: "OK", result });
+    }));
+    const { amount, transfers } = await getDelegatorDeposits(1, 10);
+    expect(amount).toBe(19n);
+    expect(transfers).toEqual([{ txHash: toHex(1, { size: 32 }), amount: 12n }, { txHash: toHex(2, { size: 32 }), amount: 7n }]);
   });
 });
 
