@@ -224,32 +224,6 @@ export function breakdownPath(period: number, reportsRoot = REPORTS_ROOT) {
 	);
 }
 
-/** True when a period between the carryover and now already paid it out. */
-function isCarryoverConsumed(
-	carryPeriod: number,
-	currentPeriod: number,
-	reportsRoot: string,
-): boolean {
-	for (let period = carryPeriod + WEEK; period < currentPeriod; period += WEEK) {
-		const file = breakdownPath(period, reportsRoot);
-		if (!fs.existsSync(file)) continue;
-		try {
-			const breakdown = JSON.parse(fs.readFileSync(file, "utf8"));
-			const consumed = breakdown?.votium?.carriedInFrom;
-			if (Array.isArray(consumed) && consumed.includes(carryPeriod)) {
-				return true;
-			}
-		} catch (error) {
-			throw new Error(
-				`Cannot read the delegators split breakdown for period ${period} ` +
-					`while checking whether the ${carryPeriod} Votium carryover was ` +
-					`already paid: ${error}`,
-			);
-		}
-	}
-	return false;
-}
-
 /**
  * Every carryover in the look-back window that no later period has paid out,
  * oldest first. Normally at most one; more than one only after consecutive
@@ -261,17 +235,53 @@ export function findUnconsumedCarryovers(
 	reportsRoot = REPORTS_ROOT,
 ): FoundCarryover[] {
 	const found: FoundCarryover[] = [];
+	const consumed = new Set<number>();
 	for (let weeksBack = 1; weeksBack <= MAX_CARRY_WEEKS_BACK; weeksBack++) {
 		const period = currentPeriod - weeksBack * WEEK;
 		const file = carryoverPath(period, reportsRoot);
-		if (!fs.existsSync(file)) continue;
+		const detail = breakdownPath(period, reportsRoot);
+		const hasCarry = fs.existsSync(file);
+		const hasDetail = fs.existsSync(detail);
+
+		// A skipped Tuesday leaves no artifacts. Once the split is active, a
+		// distribution always writes a breakdown, then the tree, then any carry.
+		if (isVotiumSplitActive(period)) {
+			const tree = path.join(path.dirname(detail), "merkle_data_delegators.json");
+			if (!fs.existsSync(tree)) {
+				if (!hasDetail && !hasCarry) continue;
+				throw new Error(`Missing delegators merkle: ${tree}`);
+			}
+			if (!hasDetail) throw new Error(`Missing delegators split breakdown: ${detail}`);
+		}
+
+		// Newest first: record what each distribution paid before visiting the
+		// weeks it could have consumed, even if it withheld nothing itself.
+		let withheld: bigint | undefined;
+		if (hasDetail) {
+			const breakdown = JSON.parse(fs.readFileSync(detail, "utf8"));
+			const paid = breakdown?.votium?.carriedInFrom;
+			if (breakdown?.period !== period || !Array.isArray(paid)) {
+				throw new Error(`Invalid delegators split breakdown: ${detail}`);
+			}
+			for (const source of paid) {
+				if (!Number.isSafeInteger(source) || source >= period || (period - source) % WEEK !== 0) {
+					throw new Error(`Invalid votium.carriedInFrom in ${detail}`);
+				}
+				consumed.add(source);
+			}
+			withheld = parseWei(breakdown.votium.withheld, `${detail}: votium.withheld`);
+			if (withheld > 0n && !hasCarry) throw new Error(`Missing Votium carryover: ${file}`);
+		}
+		if (!hasCarry) continue;
 
 		const carry = parseCarryover(
 			JSON.parse(fs.readFileSync(file, "utf8")),
 			period,
 		);
-		if (carry.carried === 0n) continue;
-		if (isCarryoverConsumed(period, currentPeriod, reportsRoot)) continue;
+		if (withheld !== undefined && carry.carried !== withheld) {
+			throw new Error(`Votium carryover in ${file} does not match ${detail}`);
+		}
+		if (carry.carried === 0n || consumed.has(period)) continue;
 		found.push({ period, carry });
 	}
 	return found.sort((a, b) => a.period - b.period);
