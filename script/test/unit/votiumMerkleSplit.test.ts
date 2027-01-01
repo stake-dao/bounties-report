@@ -10,6 +10,7 @@ import {
 } from "../../utils/constants";
 import {
   assertCarryoverMatchesChain,
+  breakdownPath,
   carryoverPath,
   classifyVotiumDeposits,
   findUnconsumedCarryovers,
@@ -59,10 +60,13 @@ const writeCarry = (period: number, votiumScrvUsd: bigint) => {
   );
 };
 
-const writeBreakdown = (period: number, carriedInFrom: number[]) => {
-  writeJson(path.join(tmpRoot, String(period), "vlCVX", "delegators_split_breakdown.json"), {
+const writeMerkle = (period: number) =>
+  writeJson(path.join(tmpRoot, String(period), "vlCVX", "merkle_data_delegators.json"), {});
+
+const writeBreakdown = (period: number, carriedInFrom: number[], withheld = "0") => {
+  writeJson(breakdownPath(period, tmpRoot), {
     period,
-    votium: { carriedInFrom },
+    votium: { carriedInFrom, withheld },
   });
 };
 
@@ -145,6 +149,30 @@ describe("parseCarryover", () => {
 });
 
 describe("findUnconsumedCarryovers", () => {
+  it("requires the carryover only when a distribution withheld proceeds", () => {
+    writeMerkle(PERIOD);
+    writeBreakdown(PERIOD, []);
+    expect(findUnconsumedCarryovers(PERIOD + WEEK, tmpRoot)).toEqual([]);
+
+    writeBreakdown(PERIOD, [], "51");
+    expect(() => findUnconsumedCarryovers(PERIOD + WEEK, tmpRoot)).toThrow(
+      carryoverPath(PERIOD, tmpRoot)
+    );
+  });
+
+  it("requires a breakdown for an intervening distribution but not a skipped week", () => {
+    writeMerkle(PERIOD);
+    writeCarry(PERIOD, 101n);
+    writeBreakdown(PERIOD, [], "51");
+    const next = PERIOD + 2 * WEEK;
+    expect(findUnconsumedCarryovers(next, tmpRoot)[0].carry.carried).toBe(51n);
+
+    writeMerkle(PERIOD + WEEK);
+    expect(() => findUnconsumedCarryovers(next, tmpRoot)).toThrow(
+      breakdownPath(PERIOD + WEEK, tmpRoot)
+    );
+  });
+
   it("finds last week's carryover", () => {
     writeCarry(PERIOD - WEEK, 100n);
     const found = findUnconsumedCarryovers(PERIOD, tmpRoot);
