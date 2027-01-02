@@ -3,7 +3,7 @@
  *
  * Runs as a deterministic gate (see script/verify/verificationScripts.ts): it
  * exits non-zero when the week's delta does not match what the period was
- * entitled to distribute, so a mispriced or mis-split pot stops the pipeline
+ * entitled to distribute, so a mis-split pot stops the pipeline
  * before any root reaches the chain instead of being argued about by judges.
  *
  * Since ENG-2105 "entitled to distribute" is no longer "everything that
@@ -17,7 +17,7 @@ import path from "node:path";
 import * as dotenv from "dotenv";
 dotenv.config();
 import { createPublicClient, http } from "viem";
-import { getSCRVUsdTransfer } from "../utils";
+import { getDelegatorDeposits } from "../utils";
 import { getClosestBlockTimestamp } from "../../utils/chainUtils";
 import { mainnet } from "../../utils/chains";
 import { getPrimaryRpcUrl } from "../../utils/rpcConfig";
@@ -153,9 +153,9 @@ function buildClaimMap(m: any): Record<string, bigint> {
       : Number(await publicClient.getBlockNumber());
   console.log(`Block range: ${minBlock} → ${currentBlock}`);
 
-  const t = await getSCRVUsdTransfer(minBlock, currentBlock);
+  const t = await getDelegatorDeposits(minBlock, currentBlock);
   console.log(
-    "On-chain sCRVUSD received this week:",
+    "On-chain sCRVUSD deposited this week:",
     (Number(t.amount) / 1e18).toFixed(6)
   );
   console.log("Tx hashes:", t.txHashes.length);
@@ -238,7 +238,7 @@ function buildClaimMap(m: any): Record<string, bigint> {
         carryPeriod
       );
       await assertCarryoverMatchesChain(carry, async (fromBlock, toBlock) => {
-        const range = await getSCRVUsdTransfer(fromBlock, toBlock);
+        const range = await getDelegatorDeposits(fromBlock, toBlock);
         return classifyVotiumDeposits(
           (txHash) =>
             publicClient.getTransactionReceipt({
@@ -396,7 +396,7 @@ function buildClaimMap(m: any): Record<string, bigint> {
   console.log("Artifact:", breakdownPath);
   console.log("Mode:", breakdown.mode);
   if (breakdown.pricesUsd) {
-    console.log("Price vector used:", JSON.stringify(breakdown.pricesUsd));
+    console.log(breakdown.priceProvenance?.purpose ?? "Price vector used:", JSON.stringify(breakdown.pricesUsd));
   }
 
   let mismatches = 0;

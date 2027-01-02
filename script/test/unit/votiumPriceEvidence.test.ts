@@ -50,11 +50,34 @@ describe("Votium generation price evidence", () => {
     ["sub-micro", { price: 0.0000009, timestamp: QUOTED_AT }],
     ["stale", { price: 1.5, timestamp: CUTOFF - 14_401 }],
     ["future", { price: 1.5, timestamp: CUTOFF + 1 }],
-  ])("rejects a %s quote without substituting a live price", async (_label, quote) => {
+  ])("rejects a %s quote without substituting a live price", async (label, quote) => {
     vi.spyOn(Date, "now").mockReturnValue(FETCHED_AT * 1000);
-    const fetch = vi.fn().mockResolvedValue(Response.json({ coins: { [CRV_KEY]: quote } }));
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({ coins: { [CRV_KEY]: quote } }));
     vi.stubGlobal("fetch", fetch);
     await expect(fetchVotiumPrices([CRV], PERIOD)).rejects.toThrow(`Missing or invalid historical Votium price for ${CRV}`);
-    expect(fetch).toHaveBeenCalledTimes(1);
+    const urls = fetch.mock.calls.map(([url]) => String(url));
+    expect(urls.every(url => url.startsWith("https://coins.llama.fi/prices/historical/"))).toBe(true);
+    const expected = [`https://coins.llama.fi/prices/historical/${CUTOFF - 900}/${CRV_KEY}?searchWidth=4h`];
+    if (label === "missing" || label === "stale" || label === "future") {
+      expected.push(`https://coins.llama.fi/prices/historical/${CUTOFF - 7200}/${CRV_KEY}?searchWidth=2h`);
+    }
+    expect(urls).toEqual(expected);
+  });
+
+  it.each([CUTOFF - 14_400, CUTOFF])("recovers only the missing price and records its observation at %s", async timestamp => {
+    vi.spyOn(Date, "now").mockReturnValue(FETCHED_AT * 1000);
+    const fetch = vi.fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(Response.json({ coins: { [CRV_KEY]: { price: 3, timestamp: QUOTED_AT } } }))
+      .mockResolvedValueOnce(Response.json({ coins: {
+        [CRV_KEY]: { price: 99, timestamp }, [FXN_KEY]: { price: 2.5, timestamp },
+      } }));
+    vi.stubGlobal("fetch", fetch);
+    const prices = await fetchVotiumPrices([CRV, FXN], PERIOD);
+    expect(prices[CRV]).toMatchObject({ priceMicros: "3000000", timestamp: QUOTED_AT });
+    expect(prices[FXN]).toMatchObject({ priceMicros: "2500000", timestamp });
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      `https://coins.llama.fi/prices/historical/${CUTOFF - 900}/${CRV_KEY},${FXN_KEY}?searchWidth=4h`,
+      `https://coins.llama.fi/prices/historical/${CUTOFF - 7200}/${FXN_KEY}?searchWidth=2h`,
+    ]);
   });
 });

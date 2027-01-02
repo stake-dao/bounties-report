@@ -6,44 +6,23 @@ import {
   pad,
 } from "viem";
 import { createBlockchainExplorerUtils } from "../utils/explorerUtils";
-import { VLCVX_DELEGATORS_MERKLE } from "../utils/constants";
+import { ALL_MIGHT_V2, SCRVUSD, VLCVX_DELEGATORS_MERKLE } from "../utils/constants";
 
 export type ScrvUsdTransfer = {
   txHash: string;
   amount: bigint;
 };
 
-/**
- * Every sCRVUSD amount minted to the delegators distributor in the block
- * range, with the per-transaction breakdown callers need to tell the sources
- * apart (all of them mint from the zero address, so the amounts alone say
- * nothing about where the value came from).
- *
- * An empty range is a legitimate result, not an error: a week can distribute a
- * carried-over half with no fresh deposit at all. Callers that require money
- * to have arrived check the total themselves.
- */
-export async function getSCRVUsdTransfer(minBlock: number, maxBlock: number) {
-  const explorerUtils = createBlockchainExplorerUtils();
-  const scrvUsdAddress = getAddress(
-    "0x0655977FEb2f289A4aB78af67BAB0d17aAb84367"
-  );
-
-  const transferSig = "Transfer(address,address,uint256)";
-  const transferHash = keccak256(encodePacked(["string"], [transferSig]));
-
-  const paddedVlcvxRecipient = pad(VLCVX_DELEGATORS_MERKLE as `0x${string}`, { size: 32 }).toLowerCase();
-
-  const topics = {
-    "0": transferHash,
-    "2": paddedVlcvxRecipient,
-  };
-
-  const response = await explorerUtils.getLogsByAddressesAndTopics(
-    [scrvUsdAddress],
+async function readSCRVUsd(event: string, topics: Record<string, string>, minBlock: number, maxBlock: number) {
+  const response = await createBlockchainExplorerUtils().getLogsByAddressesAndTopics(
+    [getAddress(SCRVUSD)],
     minBlock,
     maxBlock,
-    topics,
+    {
+      "0": keccak256(encodePacked(["string"], [event])),
+      ...topics,
+      "2": pad(VLCVX_DELEGATORS_MERKLE as `0x${string}`, { size: 32 }).toLowerCase(),
+    },
     1
   );
 
@@ -53,7 +32,8 @@ export async function getSCRVUsdTransfer(minBlock: number, maxBlock: number) {
   const perTx = new Map<string, bigint>();
 
   for (const transfer of response.result) {
-    const [amount] = decodeAbiParameters([{ type: "uint256" }], transfer.data);
+    // The amount is the last word of both events: a Transfer's value, a Deposit's shares.
+    const [amount] = decodeAbiParameters([{ type: "uint256" }], `0x${transfer.data.slice(-64)}`);
     totalAmount += BigInt(amount);
 
     const blockNumber = parseInt(transfer.blockNumber, 16);
@@ -83,3 +63,19 @@ export async function getSCRVUsdTransfer(minBlock: number, maxBlock: number) {
     transfers,
   };
 }
+
+/** Every sCRVUSD transfer to the delegators distributor in the block range, whoever sent it. */
+export const getSCRVUsdTransfer = (minBlock: number, maxBlock: number) =>
+  readSCRVUsd("Transfer(address,address,uint256)", {}, minBlock, maxBlock);
+
+/**
+ * The deposits our automation made for the delegators in the block range: the only sCRVUSD the Tuesday split pays.
+ * AllMight makes each one, so other transfers to the distributor never enter the pot.
+ *
+ * An empty range is a legitimate result, not an error: a week can distribute a
+ * carried-over half with no fresh deposit at all. Callers that require money
+ * to have arrived check the total themselves.
+ */
+export const getDelegatorDeposits = (minBlock: number, maxBlock: number) =>
+  readSCRVUsd("Deposit(address,address,uint256,uint256)",
+    { "1": pad(ALL_MIGHT_V2 as `0x${string}`, { size: 32 }).toLowerCase() }, minBlock, maxBlock);

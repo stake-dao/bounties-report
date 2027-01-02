@@ -4,7 +4,7 @@ import * as dotenv from "dotenv";
 import * as moment from "moment";
 dotenv.config();
 
-import { type PublicClient, getAddress } from "viem";
+import { getAddress } from "viem";
 import { http, createPublicClient } from "viem";
 import { mainnet } from "../../utils/chains";
 import { getPrimaryRpcUrl } from "../../utils/rpcConfig";
@@ -24,20 +24,22 @@ import { distributionVerifier } from "../../utils/merkle/distributionVerifier";
 import { createCombineDistribution } from "../../utils/merkle/merkle";
 import { findPreviousMerkle } from "../../utils/merkle/findPreviousMerkle";
 import { generateMerkleTree } from "../../shared/merkle/generateMerkleTree";
-import { getSCRVUsdTransfer } from "../utils";
+import { getDelegatorDeposits, getSCRVUsdTransfer } from "../utils";
 import {
 	hasPerDelegateAttribution,
 	getExactGroupAmounts,
 } from "../../utils/delegationExact";
 import {
-	computeValueWeights,
-	mergeEntitlements,
-	usdToPico,
+	delegatorPrices,
+	proceedsWeights,
+	readProceeds,
+	unsoldTokens,
 } from "./forwarderProceedsSplit";
 import {
 	assertCarryoverMatchesChain,
 	carryoverPath,
 	classifyVotiumDeposits,
+	isVotiumSwapReceipt,
 	findUnconsumedCarryovers,
 	pooledVotiumRemainder,
 	isVotiumSplitActive,
@@ -47,36 +49,10 @@ import {
 	type VotiumClassification,
 } from "../votiumSplit";
 import { splitAmountByWeights } from "../2_repartition/delegators";
-import { fetchDefiLlamaPrices } from "../../utils/priceUtils";
 import {
 	fetchGeckoTerminalPrices,
 	validatePriceVector,
 } from "../../utils/priceSanity";
-
-// Strict ERC-20 decimals read: tokenService.getTokenDecimals silently
-// defaults to 18 on lookup failure (and for legitimate 0-decimal tokens),
-// which would misvalue an entitlement by powers of ten — fail instead.
-const ERC20_DECIMALS_ABI = [
-	{
-		inputs: [],
-		name: "decimals",
-		outputs: [{ name: "", type: "uint8" }],
-		stateMutability: "view",
-		type: "function",
-	},
-] as const;
-
-async function getStrictDecimals(
-	publicClient: PublicClient,
-	token: string,
-): Promise<number> {
-	const decimals = await publicClient.readContract({
-		address: token as `0x${string}`,
-		abi: ERC20_DECIMALS_ABI,
-		functionName: "decimals",
-	});
-	return Number(decimals);
-}
 
 // Number of seconds in one week
 const WEEK = 604800;
@@ -162,8 +138,7 @@ if (totalCurveForwardersShare <= 0 && totalFxnForwardersShare <= 0) {
  * Since ENG-2105 a round's Votium proceeds land in ONE period (the swap job
  * sells the whole round right after it ends) but are still paid over two: this
  * period keeps half and writes the rest to a carryover artifact that the next
- * distribution picks up. Everything else in the pot — VoteMarket, bridged
- * Convex CRV, settlements — is distributed the week it arrives, as before.
+ * distribution picks up. Every other deposit must match a VoteMarket sale.
  */
 async function processForwarders() {
 	// Idempotency guard: abort if this period's merkle already exists, unless caller
@@ -205,10 +180,14 @@ async function processForwarders() {
 		currentPeriodTimestamp,
 	);
 
-	// Query the sCRVUSD transfer data within the specified block range
-	const scrvUsdTransfer = await getSCRVUsdTransfer(minBlock, currentBlock);
+	const scrvUsdTransfer = await getDelegatorDeposits(minBlock, currentBlock);
 	const totalScrvUsd = scrvUsdTransfer.amount;
 	console.log("Total sCRVUSD received:", totalScrvUsd.toString());
+	const unattributed = (await getSCRVUsdTransfer(minBlock, currentBlock)).transfers
+		.filter(t => !scrvUsdTransfer.txHashes.includes(t.txHash));
+	for (const { txHash, amount } of unattributed) {
+		console.warn(`⚠️ ${amount} wei of sCRVUSD received in ${txHash} is not one of our deposits: it stays in the distributor, outside this split`);
+	}
 
 	// Which of it came from the Votium swap, and what the two-week split makes
 	// of that. Everything here is derived from chain state and this period's
@@ -219,14 +198,22 @@ async function processForwarders() {
 		fromBlock: number,
 		toBlock: number,
 	): Promise<VotiumClassification> => {
-		const { transfers } = await getSCRVUsdTransfer(fromBlock, toBlock);
+		const { transfers } = await getDelegatorDeposits(fromBlock, toBlock);
 		return classifyVotiumDeposits(getReceipt, transfers);
 	};
 
 	const splitActive = isVotiumSplitActive(currentPeriodTimestamp);
-	const classification = splitActive
-		? await classifyVotiumDeposits(getReceipt, scrvUsdTransfer.transfers)
-		: { votiumAmount: 0n, nonVotiumAmount: totalScrvUsd, votiumTxs: [] };
+	const batches: ReturnType<typeof readProceeds>[] = [];
+	const classification = await classifyVotiumDeposits(async (txHash) => {
+		const receipt = await getReceipt(txHash);
+		const transfer = scrvUsdTransfer.transfers.find(t => t.txHash.toLowerCase() === txHash);
+		if (!transfer) throw new Error(`Missing sCRVUSD transfer ${txHash}`);
+		const fromVotium = isVotiumSwapReceipt(receipt.logs);
+		const batch = readProceeds(receipt, transfer, fromVotium);
+		if (!fromVotium) batches.push(batch);
+		else if (!splitActive) throw new Error("Votium deposit without an active split");
+		return receipt;
+	}, scrvUsdTransfer.transfers);
 
 	// A carryover is money that arrived weeks ago, so it is re-derived from the
 	// chain over the range it was measured on before any of it is paid out.
@@ -295,15 +282,7 @@ async function processForwarders() {
 	// --- Split the pool among Stake DAO's pooled delegator-forwarders ---
 	// The "forwarders" ROUTE only contains Stake DAO delegates' forwarders;
 	// forwarders behind other delegates are paid raw in the Thursday combined
-	// merkle and never appear here. The pool is split by each wallet's
-	// USD-VALUED exact entitlement (Σ token amount × price, from the
-	// per-delegate attribution — a wallet weighs only the tokens its own
-	// delegate earned). Real deposit txs batch many tokens into ONE sCRVUSD
-	// mint, so receipt-level per-token proceeds are not readable without
-	// fragile route tracing; value weighting keeps the split exact per
-	// entitlement while socializing swap slippage across the pool.
-	// Votium-leftover value (pooled legs, below-floor Thursday wallets) is
-	// pooled by design and follows the same weights.
+	// merkle and never appear here. Votium follows the same proceeds weights.
 	for (const [label, summary] of [
 		["curve", curveDelegationSummary],
 		["fxn", fxnDelegationSummary],
@@ -325,74 +304,27 @@ async function processForwarders() {
 		const fxnFwdExact = fxnDelegationSummary
 			? getExactGroupAmounts(fxnDelegationSummary, "forwarders")
 			: {};
-		const entitlements = mergeEntitlements(curveFwdExact, fxnFwdExact);
-		const vmTokens = new Set<string>();
-		for (const tokens of Object.values(entitlements)) {
-			for (const [token, amount] of Object.entries(tokens)) {
-				if (amount > 0n) vmTokens.add(token);
-			}
+		const unsold = await unsoldTokens(publicClient, BigInt(currentBlock), curveFwdExact, fxnFwdExact, batches);
+		for (const [token, amount] of Object.entries(unsold)) {
+			console.warn(`⚠️ ${token}: ${amount} base units had no sale and stay in the reward vault, outside this split`);
 		}
-		if (vmTokens.size === 0) {
-			// Never observed: sCRVUSD arrived while no forwarder holds any
-			// VotemarketV2 entitlement (pure Votium leftover). There is no
-			// entitlement basis to split on — stop instead of inventing one.
-			throw new Error(
-				"sCRVUSD to distribute but no VotemarketV2 forwarder entitlement " +
-					"this period — no basis to split the pool, aborting",
-			);
-		}
+		const { weights, sources, proceeds, denominator } = proceedsWeights(curveFwdExact, fxnFwdExact, batches, unsold);
+		const walletScrvUsd = splitAmountByWeights(availableForDistribution, weights);
 
-		// Prices (same source as the Votium USD attribution) + strict
-		// on-chain decimals. computeValueWeights hard-fails on a missing
-		// price/decimals: a zero-weighted token would silently move its
-		// holders' money.
-		//
-		// The primary vector is assembled HERE rather than via getTokenPrices
-		// so the fallback provenance stays exact: DefiLlama first, GeckoTerminal
-		// fills the gaps. A gecko-filled primary has no independent cross price —
-		// the sanity gate below must treat it as unchecked instead of comparing
-		// the fallback source against itself.
-		const tokenList = [...vmTokens];
+		// Keep the market sanity gate separate. Quotes can stop generation, never resize payments.
+		const tokenList = Object.keys(proceeds).sort();
 		const priceFetchedAt = new Date().toISOString();
-		const llamaPrices = await fetchDefiLlamaPrices(
-			tokenList.map((address) => ({ chainId: 1, address })),
-			"4h",
-		);
+		const { asOf, prices: priceUsdByToken, observations } = await delegatorPrices(tokenList, currentPeriodTimestamp);
 		const crossPricesUsd = await fetchGeckoTerminalPrices(tokenList);
-		const fallbackSourcedTokens = new Set<string>();
-		const prices: Record<string, number> = {};
-		for (const token of tokenList) {
-			const llamaUsd = llamaPrices[`ethereum:${token}`] ?? 0;
-			if (llamaUsd > 0) {
-				prices[`ethereum:${token}`] = llamaUsd;
-			} else if ((crossPricesUsd[token] ?? 0) > 0) {
-				prices[`ethereum:${token}`] = crossPricesUsd[token];
-				fallbackSourcedTokens.add(token);
-			}
-		}
-		const pricePicoByToken: Record<string, bigint> = {};
-		const priceUsdByToken: Record<string, number> = {};
-		const decimalsByToken: Record<string, number> = {};
-		for (const token of tokenList) {
-			const usd = prices[`ethereum:${token}`] ?? 0;
-			priceUsdByToken[token] = usd;
-			pricePicoByToken[token] = usdToPico(usd, `price of ${token}`);
-			decimalsByToken[token] = await getStrictDecimals(publicClient, token);
-		}
-
-		// Price sanity gate: only price RATIOS drive the split, so one wrong
-		// price legally moves money between forwarders while every conservation
-		// check still passes. Stables are anchored to a hard band; the rest is
-		// cross-checked against an independent source (fallback-sourced tokens
-		// are treated as unchecked, never self-confirmed). The full vector and
-		// the verdict — including a bypass — are recorded in the breakdown for
-		// audit. PRICE_SANITY_BYPASS is the reviewed escape hatch for a
-		// knowingly-degraded price week.
 		const sanity = validatePriceVector({
 			pricesUsd: priceUsdByToken,
 			crossPricesUsd,
-			dependentTokens: fallbackSourcedTokens,
 		});
+		for (const token of tokenList) {
+			if (priceUsdByToken[token] === undefined) {
+				sanity.warnings.push(`${token}: no DefiLlama observation within Tuesday 04:00–08:00 UTC; market check skipped for this token`);
+			}
+		}
 		for (const warning of sanity.warnings) {
 			console.warn(`⚠️ price sanity: ${warning}`);
 		}
@@ -408,40 +340,10 @@ async function processForwarders() {
 			}
 		}
 
-		const valueWeights = computeValueWeights(
-			entitlements,
-			pricePicoByToken,
-			decimalsByToken,
-		);
-		// Per-platform value provenance for the address-level cross-merkle
-		// invariant: a wallet's Tuesday platforms are those where its OWN
-		// entitlement carries value. Informational only — the paid split uses
-		// the MERGED weights above (per-token flooring can differ by a wei of
-		// pico between Σ sources and valuePico when a token spans platforms),
-		// so consumers must only ever test sources for > 0.
-		const curveValuePico = computeValueWeights(
-			curveFwdExact,
-			pricePicoByToken,
-			decimalsByToken,
-		);
-		const fxnValuePico = computeValueWeights(
-			fxnFwdExact,
-			pricePicoByToken,
-			decimalsByToken,
-		);
-		const totalValuePico = Object.values(valueWeights).reduce(
-			(a, b) => a + b,
-			0n,
-		);
-		const walletScrvUsd = splitAmountByWeights(
-			availableForDistribution,
-			valueWeights,
-		);
-
 		const perWalletBreakdown: Record<
 			string,
 			{
-				valuePico: string;
+				weight: string;
 				total: string;
 				sources: { curve: string; fxn: string };
 			}
@@ -454,17 +356,17 @@ async function processForwarders() {
 			const addr = getAddress(wallet);
 			delegatorDistribution[addr] = { tokens: { [SCRVUSD]: amount } };
 			perWalletBreakdown[addr] = {
-				valuePico: (valueWeights[wallet] ?? 0n).toString(),
+				weight: weights[wallet].toString(),
 				total: amount.toString(),
 				sources: {
-					curve: (curveValuePico[wallet] ?? 0n).toString(),
-					fxn: (fxnValuePico[wallet] ?? 0n).toString(),
+					curve: sources[wallet].curve.toString(),
+					fxn: sources[wallet].fxn.toString(),
 				},
 			};
 		}
 		mergeDistributions(delegatorDistribution, combined);
 
-		// Audit artifact: records the price vector used, how the pot was
+		// Audit artifact: records the realized sales, how the pot was
 		// composed, and lets verifyForwardersMerkle / the inline verifier check
 		// exact per-address deltas. `votium.carriedInFrom` is also what marks a
 		// carryover as paid, so a later period never pays it twice.
@@ -478,15 +380,19 @@ async function processForwarders() {
 			JSON.stringify(
 				{
 					period: currentPeriodTimestamp,
-					mode: "value-weighted-exact-entitlements",
+					mode: "realized-votemarket-proceeds",
 					availableForDistribution: availableForDistribution.toString(),
-					totalValuePico: totalValuePico.toString(),
+					weightDenominator: denominator.toString(),
+					proceeds: Object.fromEntries(Object.entries(proceeds).map(([token, sale]) =>
+						[token, { sold: sale.sold.toString(), shares: sale.shares.toString() }])),
+					unsold: Object.fromEntries(Object.entries(unsold).map(([token, amount]) => [token, amount.toString()])),
 					// The window the pot was measured over, so verifiers re-read
 					// exactly what this run saw instead of "everything up to now",
 					// which drifts as soon as another deposit lands.
 					fromBlock: minBlock,
 					toBlock: currentBlock,
 					received: totalScrvUsd.toString(),
+					unattributed: Object.fromEntries(unattributed.map(({ txHash, amount }) => [txHash, amount.toString()])),
 					votium: {
 						splitActive,
 						isRoundWeekA: votiumPlan.isRoundWeekA,
@@ -498,13 +404,15 @@ async function processForwarders() {
 						votiumTxs: votiumPlan.votiumTxs,
 					},
 					pricesUsd: priceUsdByToken,
-					decimals: decimalsByToken,
 					priceProvenance: {
-						primary: "defillama coins/prices/current (searchWidth=4h); geckoterminal fills gaps (provenance-tracked)",
+						purpose: "market sanity only",
+						primary: "defillama coins/prices/historical (Tuesday 07:45 UTC, searchWidth=4h)",
+						asOf,
+						observations,
 						cross: "geckoterminal simple/token_price",
 						fetchedAt: priceFetchedAt,
 						crossPricesUsd,
-						fallbackSourcedTokens: [...fallbackSourcedTokens].sort(),
+						fallbackSourcedTokens: [],
 						deviations: sanity.deviations,
 						warnings: sanity.warnings,
 						failures: sanity.failures,
@@ -518,8 +426,7 @@ async function processForwarders() {
 		);
 		console.log(
 			`${Object.keys(perWalletBreakdown).length} forwarder(s) paid by ` +
-				`value-weighted exact entitlements ` +
-				`(${(Number(totalValuePico) / 1e12).toFixed(2)} USD of VM value); ` +
+				`realized VoteMarket proceeds; ` +
 				`breakdown saved to ${breakdownPath}`,
 		);
 	} else {
@@ -572,9 +479,7 @@ async function processForwarders() {
 	const newCumulative = sumScrvUsd(newMerkleData);
 	const prevCumulative = sumScrvUsd(previousMerkleData);
 	const delta = newCumulative - prevCumulative;
-	const tolerance = BigInt(10 ** 15); // 0.001 sCRVUSD slack for rounding
-	const drift = delta - availableForDistribution;
-	if (drift > tolerance || drift < -tolerance) {
+	if (delta !== availableForDistribution) {
 		throw new Error(
 			`Delegators merkle integrity check failed: cumulative delta ${delta} ` +
 				`does not match the distributable pot ${availableForDistribution} ` +

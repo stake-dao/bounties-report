@@ -22,6 +22,8 @@ const ZERO_ROOT =
   "0x0000000000000000000000000000000000000000000000000000000000000000";
 const CLAIMED_TOPIC =
   "0x4766921f5c59646d22d7d266a29164c8e9623684d8dfdbd931731dfdca025238";
+const ROOT_UPDATED_TOPIC =
+  "0xbdc375de8a677af383c6ee6f8b2027dbd231c3c47453ce81d1ce8f1bcdb722dc";
 const LOG_BLOCK_CHUNK = 10_000n;
 const ADDRESS_PATTERN = /^0x[0-9a-fA-F]{40}$/;
 const ROOT_PATTERN = /^0x[0-9a-fA-F]{64}$/;
@@ -572,12 +574,14 @@ function decodeClaimedLog(log: RawClaimedLog): { account: string; amount: bigint
   };
 }
 
-async function fetchClaimedSince(
+// Distributor events of one token since its last nonzero root was set.
+async function fetchLogsSinceLastRoot(
   client: PublicClient,
   chainId: number,
   merkleContract: string,
   token: string,
-): Promise<{ amounts: Map<string, bigint>; eventCount: number; fromBlock: bigint }> {
+  eventTopic: string,
+): Promise<{ logs: RawClaimedLog[]; fromBlock: bigint }> {
   const toBlock = await client.getBlockNumber();
   const cachedBlock = cachedClaimStartBlock(chainId, merkleContract, token);
   const fallbackRange = fallbackClaimBlockRange(chainId);
@@ -600,7 +604,7 @@ async function fetchClaimedSince(
           address: merkleContract as `0x${string}`,
           fromBlock: toHex(chunkStart),
           toBlock: toHex(chunkEnd),
-          topics: [CLAIMED_TOPIC, tokenTopic as `0x${string}`] as [
+          topics: [eventTopic, tokenTopic] as [
             `0x${string}`,
             `0x${string}`,
           ],
@@ -609,7 +613,16 @@ async function fetchClaimedSince(
     })) as RawClaimedLog[];
     logs.push(...chunk);
   }
+  return { logs, fromBlock };
+}
 
+async function fetchClaimedSince(
+  client: PublicClient,
+  chainId: number,
+  merkleContract: string,
+  token: string,
+): Promise<{ amounts: Map<string, bigint>; eventCount: number; fromBlock: bigint }> {
+  const { logs, fromBlock } = await fetchLogsSinceLastRoot(client, chainId, merkleContract, token, CLAIMED_TOPIC);
   const amounts = new Map<string, bigint>();
   for (const log of logs) {
     const decoded = decodeClaimedLog(log);
@@ -759,21 +772,22 @@ export async function checkV3(
   };
 }
 
-function absolute(value: bigint): bigint {
-  return value < 0n ? -value : value;
-}
-
 function displayToken(entry: MerkleEntry, address: string): string {
   return typeof entry.symbol === "string" ? `${entry.symbol} (${address})` : address;
 }
 
-async function checkV5(
+// The balances must cover the tree. V3 and V6 compare the tree with the previous
+// list, so that list must be the one users could last claim from.
+export async function checkV5(
+  period: number,
   clientPromise: Promise<PublicClient>,
   merkle: MerkleEntry[],
   targets: EthereumTargets,
 ): Promise<CheckResult> {
   const client = await clientPromise;
   const entries = entriesByEthereumAddress(merkle);
+  const previous = findPreviousMerkle(period);
+  const previousEntries = entriesByEthereumAddress(previous.merkle);
   const details: string[] = [];
 
   for (const token of targets.tokens) {
@@ -783,6 +797,11 @@ async function checkV5(
       entry.merkleContract,
       `${token} merkleContract`,
     ) as `0x${string}`;
+    const { logs } = await fetchLogsSinceLastRoot(client, ETHEREUM_CHAIN_ID, distributor, token, ROOT_UPDATED_TOPIC);
+    const lastRoot = logs.map((log) => log.topics[2].toLowerCase()).filter((root) => root !== ZERO_ROOT).at(-1);
+    if (!lastRoot || String(previousEntries.get(token)?.root).toLowerCase() !== lastRoot) {
+      throw new Error(`${displayToken(entry, token)} list of period ${previous.period} is not the last claimable root ${lastRoot}`);
+    }
     const [distributorBalance, botmarketBalance] = await Promise.all([
       client.readContract({
         address: token as `0x${string}`,
@@ -798,10 +817,10 @@ async function checkV5(
       }),
     ]);
     const treeTotal = toBigInt(entry.total, `${token} tree total`);
-    const difference = absolute(distributorBalance + botmarketBalance - treeTotal);
-    if (difference * 10_000n > treeTotal) {
+    const difference = distributorBalance + botmarketBalance - treeTotal;
+    if (-difference * 10_000n > treeTotal) {
       throw new Error(
-        `${displayToken(entry, token)} difference=${formatUnits(difference, 18)} exceeds 0.01%`,
+        `${displayToken(entry, token)} shortage=${formatUnits(-difference, 18)} exceeds 0.01%`,
       );
     }
     details.push(
@@ -811,7 +830,7 @@ async function checkV5(
 
   return {
     id: "V5",
-    name: "Funding two-way (pre-flip)",
+    name: "Funding (pre-flip)",
     ok: true,
     detail: details.join("; "),
   };
@@ -1009,8 +1028,8 @@ async function main(): Promise<void> {
     ),
   );
   results.push(
-    await runCheck("V5", "Funding two-way (pre-flip)", () =>
-      checkV5(clientPromise, merkle, targets),
+    await runCheck("V5", "Funding (pre-flip)", () =>
+      checkV5(period, clientPromise, merkle, targets),
     ),
   );
   results.push(await runCheck("V6", "Surplus", () => checkV6(log, merkle, targets)));
