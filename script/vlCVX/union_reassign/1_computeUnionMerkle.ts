@@ -1,7 +1,11 @@
 /**
  * Compute the end-user merkle for The Union's unclaimed vlCVX balance.
  *
- *   pnpm tsx script/vlCVX/union_reassign/1_computeUnionMerkle.ts
+ *   pnpm tsx script/vlCVX/union_reassign/1_computeUnionMerkle.ts [chainId]
+ *
+ * chainId defaults to 1. With 8453 it splits the Base line by the same method:
+ * the votes and delegations live on Ethereum, only the amounts come from the
+ * Base repartitions. The split is then applied by reset_recredit/build.ts.
  *
  * The Union (`0xde1E6A7E…0c49`) was credited in the weekly vlCVX merkles from
  * November 2024 on and never claimed a wei. That balance was earned by
@@ -26,7 +30,7 @@
  * *Votium's* payouts elsewhere; it has no claim on this money, which came from
  * Votemarket through the Stake DAO distributor.
  *
- * Output: out/union_end_user_merkle.json — the combined split plus a
+ * Output: out/union_end_user_merkle.json (suffixed _<chainId> off mainnet) — the combined split plus a
  * per-protocol breakdown, because the reassignment has to be applied to the two
  * per-gauge bases createCombinedMerkle re-seeds from and not only to the derived
  * vlcvx_merkle.json. Nothing is written unless every per-token sum equals the
@@ -41,6 +45,7 @@ import path from "path";
 import { createHash } from "crypto";
 import { getAddress } from "viem";
 import { MerkleData } from "../../interfaces/MerkleData";
+import { computeRoot, toPairMap } from "../../verify/invariants/artifact";
 import {
   assertUnionNeverClaimed,
   basePath,
@@ -54,6 +59,7 @@ import {
   RoundKey,
   roundsDigest,
   rpc,
+  sidechainMerkle,
   UNION,
   unionLine,
   unionRounds,
@@ -558,51 +564,62 @@ async function main() {
   fs.mkdirSync(CACHE, { recursive: true });
   fs.mkdirSync(OUT, { recursive: true });
 
-  const merkle = latestMerkle();
+  const chainId = Number(process.argv[2] ?? 1);
+  const mainnet = chainId === 1;
+  const suffix = mainnet ? "" : `_${chainId}`;
+  const merkle = mainnet ? latestMerkle() : sidechainMerkle(chainId);
   const source: MerkleData = JSON.parse(fs.readFileSync(merkle.file, "utf8"));
+  if ("root" in merkle) {
+    const root = computeRoot(toPairMap(source));
+    if (root !== source.merkleRoot || !root.startsWith(merkle.root as string)) {
+      throw new Error(`${path.relative(REPO, merkle.file)} is not the published list (${root})`);
+    }
+  }
   const claimable = unionLine(source, path.relative(REPO, merkle.file));
   console.log(`merkle   ${path.relative(REPO, merkle.file)} (period ${merkle.period})`);
 
   // "Never claimed" used to be asserted in prose and printed as fact. It is the
   // whole premise of the reassignment — a cumulative line is gross-earned and
   // the distributor pays it net of claimed — so read it from the URD.
-  const checked = await assertUnionNeverClaimed(claimable.keys());
+  const checked = await assertUnionNeverClaimed(claimable.keys(), chainId);
   console.log(
     `         ${claimable.size} tokens claimable, claimed(union, token) == 0 on all ${checked}`
   );
 
-  // Each per-gauge base carries its own slice of that line, and the bases are
-  // what the weekly pipeline re-seeds from, so the split has to reconcile
-  // against each of them and not only against their merged total.
   const baseLines = new Map<Protocol, Map<string, bigint>>();
-  for (const protocol of PROTOCOLS) {
-    const file = basePath(merkle.period, protocol);
-    if (!fs.existsSync(file)) {
-      throw new Error(
-        `missing ${path.relative(REPO, file)} — the reassignment has to be applied to the ` +
-          `per-gauge bases the weekly run re-seeds from, not only to vlcvx_merkle.json`
-      );
+  if (mainnet) {
+    // Each per-gauge base carries its own slice of that line, and the bases are
+    // what the weekly pipeline re-seeds from, so the split has to reconcile
+    // against each of them and not only against their merged total.
+    for (const protocol of PROTOCOLS) {
+      const file = basePath(merkle.period, protocol);
+      if (!fs.existsSync(file)) {
+        throw new Error(
+          `missing ${path.relative(REPO, file)} — the reassignment has to be applied to the ` +
+            `per-gauge bases the weekly run re-seeds from, not only to vlcvx_merkle.json`
+        );
+      }
+      const base: MerkleData = JSON.parse(fs.readFileSync(file, "utf8"));
+      baseLines.set(protocol, unionLine(base, path.relative(REPO, file)));
     }
-    const base: MerkleData = JSON.parse(fs.readFileSync(file, "utf8"));
-    baseLines.set(protocol, unionLine(base, path.relative(REPO, file)));
-  }
 
-  const fromBases = new Map<string, bigint>();
-  for (const line of baseLines.values()) {
-    for (const [token, amount] of line) {
-      fromBases.set(token, (fromBases.get(token) ?? 0n) + amount);
+    const fromBases = new Map<string, bigint>();
+    for (const line of baseLines.values()) {
+      for (const [token, amount] of line) {
+        fromBases.set(token, (fromBases.get(token) ?? 0n) + amount);
+      }
     }
-  }
-  for (const token of new Set([...claimable.keys(), ...fromBases.keys()])) {
-    const combined = claimable.get(token) ?? 0n;
-    const bases = fromBases.get(token) ?? 0n;
-    if (combined !== bases) {
-      throw new Error(
-        `${token}: the Union's combined line is ${combined} but curve+fxn bases hold ${bases}`
-      );
+    for (const token of new Set([...claimable.keys(), ...fromBases.keys()])) {
+      const combined = claimable.get(token) ?? 0n;
+      const bases = fromBases.get(token) ?? 0n;
+      if (combined !== bases) {
+        throw new Error(
+          `${token}: the Union's combined line is ${combined} but curve+fxn bases hold ${bases}`
+        );
+      }
     }
+    console.log(`bases    curve+fxn union lines reconcile with the combined line`);
   }
-  console.log(`bases    curve+fxn union lines reconcile with the combined line`);
 
   // Split the Union's line into what gets reassigned and what stays with it.
   // The retained lines are not dropped — step 2 leaves them on the Union's own
@@ -622,7 +639,7 @@ async function main() {
     }
   }
 
-  const allRounds = unionRounds();
+  const allRounds = unionRounds(chainId);
   console.log(`rounds   ${allRounds.length} credited the Union`);
 
   // Drop the excluded tokens, then the rounds left crediting nothing —
@@ -654,6 +671,7 @@ async function main() {
   for (const [token, total] of totals) {
     const drift = total - (distribute.get(token) ?? 0n);
     if (drift === 0n) continue;
+    if (!mainnet) throw new Error(`${token}: the rounds differ from the line by ${drift} wei`);
     const last = [...live].reverse().find((r) => r.tokens.has(token))!;
     const amount = last.tokens.get(token)!;
     // Bound the trim by the token's own total, NOT by the last round's amount:
@@ -824,7 +842,8 @@ async function main() {
   reconcile("combined", distribute, combined.sums);
 
   const claimsByProtocol: Record<string, MerkleData["claims"]> = {};
-  for (const protocol of PROTOCOLS) {
+  // Off mainnet there are no per-gauge bases to patch, only the global list.
+  for (const protocol of mainnet ? PROTOCOLS : []) {
     const shaped = shape(perUserByProtocol.get(protocol)!);
     // Each protocol's split must equal that base's own Union line, minus the
     // excluded tokens that stay on the Union's claim there.
@@ -839,7 +858,7 @@ async function main() {
     );
   }
 
-  const file = path.join(OUT, "union_end_user_merkle.json");
+  const file = path.join(OUT, `union_end_user_merkle${suffix}.json`);
   fs.writeFileSync(
     file,
     JSON.stringify(
@@ -880,7 +899,7 @@ async function main() {
         },
         merkleRoot: "",
         claims: combined.claims,
-        claimsByProtocol,
+        ...(mainnet ? { claimsByProtocol } : {}),
       },
       null,
       2
@@ -889,7 +908,7 @@ async function main() {
 
   // Per-round detail, kept out of the committed artefact because it is an order
   // of magnitude larger and derivable from it plus this run's inputs.
-  const breakdownFile = path.join(OUT, "round_breakdown.json");
+  const breakdownFile = path.join(OUT, `round_breakdown${suffix}.json`);
   fs.writeFileSync(
     breakdownFile,
     JSON.stringify(

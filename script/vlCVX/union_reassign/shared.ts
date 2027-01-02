@@ -50,15 +50,17 @@ export const isExcluded = (token: string) => EXCLUDED_TOKENS.has(token.toLowerCa
 // which an Alchemy free tier does not (it caps at 10 blocks). RPC_URL_1 accepts
 // a comma-separated list and every call falls through it in order — providers
 // do go blind on individual block regions, and a second one gets past it.
-const RPC_ENDPOINTS = (process.env.RPC_URL_1 ?? "")
-  .split(",")
-  .map((url) => url.trim())
-  .filter(Boolean)
-  .concat(
-    process.env.WEB3_ALCHEMY_API_KEY
-      ? [`https://eth-mainnet.g.alchemy.com/v2/${process.env.WEB3_ALCHEMY_API_KEY}`]
-      : []
-  );
+const ALCHEMY_HOSTS: Record<number, string> = { 1: "eth-mainnet", 8453: "base-mainnet" };
+const rpcEndpoints = (chainId: number) =>
+  (process.env[`RPC_URL_${chainId}`] ?? "")
+    .split(",")
+    .map((url) => url.trim())
+    .filter(Boolean)
+    .concat(
+      process.env.WEB3_ALCHEMY_API_KEY && ALCHEMY_HOSTS[chainId]
+        ? [`https://${ALCHEMY_HOSTS[chainId]}.g.alchemy.com/v2/${process.env.WEB3_ALCHEMY_API_KEY}`]
+        : []
+    );
 
 /**
  * JSON-RPC with endpoint fallthrough.
@@ -68,12 +70,15 @@ const RPC_ENDPOINTS = (process.env.RPC_URL_1 ?? "")
  * and returning the `undefined` through produced a NaN block number that
  * silently skipped the entire registry scan and cached the empty result.
  */
-export async function rpc(method: string, params: unknown[]): Promise<any> {
-  if (RPC_ENDPOINTS.length === 0) {
-    throw new Error("no Ethereum endpoint: set RPC_URL_1 (comma-separated list allowed)");
+export async function rpc(method: string, params: unknown[], chainId = 1): Promise<any> {
+  const endpoints = rpcEndpoints(chainId);
+  if (endpoints.length === 0) {
+    throw new Error(
+      `no endpoint for chain ${chainId}: set RPC_URL_${chainId} (comma-separated list allowed)`
+    );
   }
   let last: unknown;
-  for (const url of RPC_ENDPOINTS) {
+  for (const url of endpoints) {
     try {
       const res = await fetch(url, {
         method: "POST",
@@ -105,6 +110,25 @@ export function latestMerkle(): { period: number; file: string } {
   if (periods.length === 0) throw new Error("no vlcvx_merkle.json under bounties-reports/");
   const period = periods[periods.length - 1];
   return { period, file: path.join(reports, String(period), "vlCVX/vlcvx_merkle.json") };
+}
+
+/**
+ * Sidechain lists carrying the Union's whole line. The Base list was reset
+ * after this one and no later list credits the Union, so the source is a fixed
+ * published file instead of the latest one.
+ */
+export const SIDECHAIN_SOURCES: Record<number, { period: number; root: string }> = {
+  8453: {
+    period: 1763596800,
+    root: "0x31f6023d4b",
+  },
+};
+
+export function sidechainMerkle(chainId: number): { period: number; file: string; root: string } {
+  const source = SIDECHAIN_SOURCES[chainId];
+  if (!source) throw new Error(`no Union source list for chain ${chainId}`);
+  const file = `bounties-reports/${source.period}/vlCVX/vlcvx_merkle_${chainId}.json`;
+  return { ...source, file: path.join(REPO, file) };
 }
 
 /**
@@ -145,13 +169,14 @@ export type Round = { key: RoundKey; tokens: Map<string, bigint> };
 /**
  * The rounds that credited The Union, from the repartition files.
  *
- * Mainnet only: the Base/Arbitrum repartitions feed their own merkles and are
- * not part of the mainnet claimable this reassignment targets.
+ * One chain at a time: the sidechain repartitions feed their own merkles and
+ * are not part of the mainnet claimable.
  *
  * Lives here because BOTH steps need it: step 2 has to re-derive the round-level
  * inputs to check the split it is about to apply was computed against them.
  */
-export function unionRounds(): Round[] {
+export function unionRounds(chainId = 1): Round[] {
+  const name = chainId === 1 ? "repartition.json" : `repartition_${chainId}.json`;
   const rounds = new Map<string, Map<string, bigint>>();
   const reports = path.join(REPO, "bounties-reports");
 
@@ -165,11 +190,11 @@ export function unionRounds(): Round[] {
     // SUMMED, so a period carrying both — any backfill or legacy restore — would
     // double that round. The nested file supersedes the flat one.
     const files: { file: string; protocol: Protocol }[] = [];
-    if (!fs.existsSync(path.join(base, "curve", "repartition.json"))) {
-      files.push({ file: path.join(base, "repartition.json"), protocol: "curve" });
+    if (!fs.existsSync(path.join(base, "curve", name))) {
+      files.push({ file: path.join(base, name), protocol: "curve" });
     }
     for (const protocol of PROTOCOLS) {
-      files.push({ file: path.join(base, protocol, "repartition.json"), protocol });
+      files.push({ file: path.join(base, protocol, name), protocol });
     }
 
     for (const { file, protocol } of files) {
@@ -267,7 +292,10 @@ const CLAIMED_ABI = [
  * gate for BOTH steps and must be re-run immediately before acceptRoot; a
  * compute-time check alone leaves the whole publish window uncovered.
  */
-export async function assertUnionNeverClaimed(tokens: Iterable<string>): Promise<number> {
+export async function assertUnionNeverClaimed(
+  tokens: Iterable<string>,
+  chainId = 1
+): Promise<number> {
   const claimed: [string, bigint][] = [];
   let checked = 0;
   for (const token of tokens) {
@@ -281,7 +309,7 @@ export async function assertUnionNeverClaimed(tokens: Iterable<string>): Promise
         }),
       },
       "latest",
-    ]);
+    ], chainId);
     checked++;
     const amount = BigInt(raw);
     if (amount > 0n) claimed.push([token, amount]);
